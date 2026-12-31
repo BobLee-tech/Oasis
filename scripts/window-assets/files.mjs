@@ -19,11 +19,13 @@ export const windowAssets = (root = ROOT) => {
     if (p.endsWith('.glb')) model(p);
     else if (p.startsWith('newspaper/') && p.includes('$')) dir(p.slice(0, p.lastIndexOf('/') + 1));
     else if (p.startsWith('outside/')) dir(p, (f) => named(f) && (p.includes('v8') || !redone.has(f)));
-    else if (p.endsWith('/')) { dir(p); if (new RegExp(`'/docs/${p}'`).test(all) && existsSync(resolve(root, 'docs', p, 'cabin.glb'))) model(`${p}cabin.glb`); }
+    else if (p.endsWith('/')) { dir(p); if (new RegExp(`'/docs/${p}'`).test(all) && [p, p.replace(/^train\//, 'train/swift/')].some((d) => existsSync(resolve(root, 'docs', d, 'cabin.glb')))) model(`${p}cabin.glb`); /* 仓库里只有压过的那份，两处都要看 */ }
     else add(p);
   }
   // 模型读压过的那份（src/dev/swift/pack.mjs）；没压过才带原件
   function model(p) { const small = p.replace(/^train\//, 'train/swift/'); add(existsSync(resolve(root, 'docs', small)) ? small : p); }
+  // 车厢和她各一个模型，少一个首页就起不来：漏了要停下来说，不能悄悄放过去
+  for (const n of ['cabin.glb', 'awan.glb']) if (![...out].some((f) => f.endsWith('/' + n))) lost.push(n);
   return { files: [...out].sort(), lost };
 };
 
