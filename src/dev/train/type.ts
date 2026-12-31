@@ -1,8 +1,12 @@
 // 画布上的排字：中文用朱雀仿宋，西文与数字用 EB Garamond（旧体数字），两端对齐、行末标点悬出半格、标点不落行首。
 /** 书的正文用宋体：横细竖粗，一页字看过去才有书的灰度。先用机器里自带的，没有就退回仿宋 */
-export const SONG = '"Noto Serif SC", "Songti SC", "Source Han Serif SC", "Noto Serif CJK SC", "Noto Serif SC"';
+import EARLY from './fonts/early.json';
+/** 坐定之前要用的字：先要合好的小文件（scripts/window-assets/fonts.mjs），里头没有的字才去问切片 */
+const OF = { song: ['Early Song', '"Noto Serif SC"'], fang: ['Early Zhuque', '"Zhuque Fangsong"'], pen: ['Early Mang', '"Zhi Mang Xing"'], kai: ['Early Kai', '"LXGW WenKai Screen"'] } as const;
+export const need = (k: keyof typeof OF, text: string, w = 400): Promise<unknown> => { const [a, b] = OF[k], has = new Set((EARLY as Record<string, string>)[`${a} ${w}`] ?? ''), all = [...new Set(text)].filter((c) => c > ' '), more = all.filter((c) => !has.has(c)).join(''), got = all.filter((c) => has.has(c)).join(''); return Promise.all([got && document.fonts.load(`${w} 40px "${a}"`, got), more && document.fonts.load(`${w} 40px ${b}`, more)]); };
+export const SONG = '"Early Song", "Noto Serif SC", "Songti SC", "Source Han Serif SC", "Noto Serif CJK SC", "Noto Serif SC"';
 let song = false; export const inBook = <R>(f: () => R): R => { const was = song; song = true; try { return f(); } finally { song = was; } };
-export const CJK = '"Zhuque Fangsong (technical preview)", "Zhuque Fangsong", "Songti SC", serif', LATIN = '"EB Garamond", "Zhuque Fangsong (technical preview)", serif', HAND = '"Zhi Mang Xing", "LXGW WenKai Screen", "Klee One", serif';
+export const CJK = '"Early Zhuque", "Zhuque Fangsong (technical preview)", "Zhuque Fangsong", "Songti SC", serif', LATIN = '"EB Garamond", "Early Zhuque", "Zhuque Fangsong (technical preview)", serif', HAND = '"Early Mang", "Zhi Mang Xing", "Early Kai", "LXGW WenKai Screen", "Klee One", serif';
 /** 手写：书里的字都用钢笔行书写，每个字略有大小、高低、歪斜和墨色的出入（按位置取，重画时不跳） */
 let hand = false; export const byHand = <R>(f: () => R): R => { const was = hand; hand = true; try { return f(); } finally { hand = was; } };
 /** 印的字：夹在手写里的页码、日期、摘句 */ export const byPrint = <R>(f: () => R): R => { const was = hand; hand = false; try { return f(); } finally { hand = was; } };

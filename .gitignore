@@ -39,3 +39,6 @@ lyrics-src/
 # 本机工作文件：生图草稿、博客配图底稿、GitHub 主页横幅，不随仓库发布
 /output/
 /profile-assets/
+
+# Python 缓存
+__pycache__/

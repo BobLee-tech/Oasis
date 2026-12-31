@@ -4,7 +4,7 @@ import { PLACE } from './place';
 import * as T from 'three';
 import { loose, shared } from './cabin';
 import { TOP, canvas, seg, texOf } from './things';
-import { SONG } from './type';
+import { need } from './type';
 import { PROJECTS } from '../../data/projects';
 import { CALM, PEN, path, seed, shade } from './kit';
 import { phone } from './phone';
@@ -31,7 +31,7 @@ const load = (src: string) => new Promise<HTMLImageElement>((ok, no) => { const 
 
 /** env：信封此刻在哪，画从那里滑出来 */
 export const keepsake = async (src: string, wall: string, le: { env(i: number): T.Object3D; opened(i: number): number; selected(): number }) => {
-  const words = PROJECTS.map((p) => p.line + p.honor).join('') + '翻到书里那一页', [im, wp, ...stills] = await Promise.all([load(src), load(wall), ...PROJECTS.map((p) => load(p.still)), Promise.race([Promise.all([document.fonts.load(`40px ${SONG}`, words), document.fonts.load(`40px ${PEN}`, 'Bob Lee'), document.fonts.load('40px "EB Garamond"', 'AdaptiqAthenaAkeso0123456789.–:')]).catch(() => null), new Promise((k) => setTimeout(k, 4000))]) as Promise<unknown>]) as [HTMLImageElement, HTMLImageElement, ...HTMLImageElement[]];
+  const words = PROJECTS.map((p) => p.line + p.honor).join('') + '翻到书里那一页', [im, wp, ...stills] = await Promise.all([load(src), load(wall), ...PROJECTS.map((p) => load(p.still)), Promise.race([Promise.all([need('song', words), document.fonts.load(`40px ${PEN}`, 'Bob Lee'), document.fonts.load('40px "EB Garamond"', 'AdaptiqAthenaAkeso0123456789.–:')]).catch(() => null), new Promise((k) => setTimeout(k, 4000))]) as Promise<unknown>]) as [HTMLImageElement, HTMLImageElement, ...HTMLImageElement[]];
   const root = new T.Group(), pic = painting(im), on = { keep: () => {}, sound: (n: 'slide' | 'flip' | 'set') => { void n; } }, out = new V3(), ph = phone(stills.slice(0, PROJECTS.length), wp), sh = shade(.085, .035, 0); sh.position.set(-.258, TOP + .0034, -.698); root.add(pic.root, ph.root, sh);
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, ray = new T.Raycaster(), a = new V3(), b = new V3(), va = new V3(), vb = new V3(), q0 = new Q(), q1 = new Q(), eu = new T.Euler(), from = new V3(), fq = new Q(), fu = new V3(), Y = new V3(0, 1, 0), X = new V3(1, 0, 0);
   let pose: Pose = 'in', /** 刚从信里出来：从信纸背后开始 */ born = false, u = 1, kept = false, fresh = false, face = 0, turn = 0, spin = 0, nod = 0;

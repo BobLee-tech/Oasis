@@ -19,7 +19,7 @@ export const windowAssets = (root = ROOT) => {
     if (p.endsWith('.glb')) model(p);
     else if (p.startsWith('newspaper/') && p.includes('$')) dir(p.slice(0, p.lastIndexOf('/') + 1));
     else if (p.startsWith('outside/')) dir(p, (f) => named(f) && (p.includes('v8') || !redone.has(f)));
-    else if (p.endsWith('/')) { dir(p); if (new RegExp(`'/docs/${p}'`).test(all) && [p, p.replace(/^train\//, 'train/swift/')].some((d) => existsSync(resolve(root, 'docs', d, 'cabin.glb')))) model(`${p}cabin.glb`); /* 仓库里只有压过的那份，两处都要看 */ }
+    else if (p.endsWith('/')) { dir(p); const less = p.replace(/^train\//, 'train/swift/'), at = resolve(root, 'docs', less); if (less !== p && existsSync(at)) readdirSync(at).filter((f) => f.endsWith('.avif')).forEach((f) => add(less + f)); /* 小的那份，浏览器能读就读它 */ if (new RegExp(`'/docs/${p}'`).test(all) && [p, p.replace(/^train\//, 'train/swift/')].some((d) => existsSync(resolve(root, 'docs', d, 'cabin.glb')))) model(`${p}cabin.glb`); /* 仓库里只有压过的那份，两处都要看 */ }
     else add(p);
   }
   // 模型读压过的那份（src/dev/swift/pack.mjs）；没压过才带原件

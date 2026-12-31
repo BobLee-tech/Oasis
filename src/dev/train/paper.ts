@@ -7,7 +7,7 @@ import { PLACE } from './place';
 import { loose, shared } from './cabin';
 import { TOP, canvas, seg, texOf } from './things';
 import { clock, seasonHere } from '../outside/sydney'; import { own } from '../outside/land';
-import { SONG } from './type';
+import { need } from './type';
 import { type as cast } from './press';
 import { fetchInk } from './brush';
 import { FULL, LINE, PX, PY, SRC, TALL, front, sheet, type Stop } from './issue';
@@ -15,7 +15,7 @@ import { PICS, PIECES, pick, type Hour, type Piece, type Sky } from './pieces';
 
 const V3 = T.Vector3, Q = T.Quaternion, clamp = T.MathUtils.clamp, damp = T.MathUtils.damp, lerp = T.MathUtils.lerp, PI = Math.PI;
 /** 纸宽、半张的高、折痕那一小段弧长 */ const W = .19, H = W * PY / PX, C = .0062, GAP = 2 * C / PI;
-const AT = { x: PLACE.paper.x, z: PLACE.paper.z, ry: PLACE.paper.r }, KEY = 'oasis_paper', PENCIL = '"Zhi Mang Xing", "LXGW WenKai Screen", serif', LEADC = '#4d5157';
+const AT = { x: PLACE.paper.x, z: PLACE.paper.z, ry: PLACE.paper.r }, KEY = 'oasis_paper', PENCIL = '"Early Mang", "Zhi Mang Xing", "LXGW WenKai Screen", serif', LEADC = '#4d5157';
 /** 拿到亮处的纸不许晒成一片白 */ const CALM = 'c /= max(1., dot(c, vec3(.333)) / max(dot(al, vec3(.333)), .12) * .80 / .84);';
 /** 折过的地方留一道浅印；纸边一圈薄薄的暗，看得出厚薄 */ const WORN = 'al *= 1. - .13 * exp(-pow((vUv.y - .494) * 520., 2.)) + .05 * exp(-pow((vUv.y - .4975) * 700., 2.)); { vec2 e0 = min(vUv, 1. - vUv) * vec2(1., 1.4); al *= 1. - .16 * smoothstep(.0022, .0, min(e0.x, e0.y)); }';
 /** 折口那一圈（只在拿起来、还合着的时候，uFold）：光照着整张纸算，再顺着弯过去的弧慢慢暗、微微偏暖。
@@ -45,7 +45,7 @@ const skyOf = (o: Out): Sky => (o.snow > .3 ? 'snow' : o.wet > .2 ? 'rain' : o.f
 export const newspaper = async (_old?: string) => { void _old;
   const choose = (o: Out) => ASKED ?? pick({ sky: skyOf(o), hour: hourOf(o.tod), season: o.open ? seasonOut() : seasonHere(), day: Math.floor(Date.now() / 864e5) }), h0 = clock().hour; let piece = choose({ open: false, tun: 0, tod: h0 < 5 || h0 > 20 ? 1 : h0 > 18 ? .75 : .4, wet: 0, snow: 0, fog: 0, cloud: 0 });
   /** 这一篇的画和字：字要先取到，画布上才不会缺 */ const picOf = async (p: Piece) => { const fonts = Promise.race([Promise.all([cast(), fetchInk(['name', p.id])]).catch(() => null), new Promise((k) => setTimeout(k, 4000))]); const [im] = await Promise.all([p.pic ? load(PICS[p.pic]) : null, fonts]); return im; };
-  const [im] = await Promise.all([picOf(piece), Promise.race([Promise.all([document.fonts.load(`900 40px ${SONG}`, piece.title)]).catch(() => null), new Promise((k) => setTimeout(k, 4000))])]);
+  const [im] = await Promise.all([picOf(piece), Promise.race([Promise.all([need('song', piece.title, 600)]).catch(() => null), new Promise((k) => setTimeout(k, 4000))])]);
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, S = 1.5, { c: fc, g: fg } = sheet(S), ft = (front(fg, piece, im), texOf(fc)), geo = cloth(), root = new T.Group(), body = new T.Group();
   const bend = { uFold: { value: 0 }, uShut: { value: 1 }, uFace: { value: new V3(0, 0, 1) } }, mats = [loose({ map: ft, rough: .96, side: T.FrontSide, alb: `${BEND.blank} ${WORN} ${BEND.alb}`, decl: BEND.decl, uniforms: bend, /* 折口转过去的那一线：法线已经背着眼睛，别当成迎光的亮边 */ frag: `${CALM} ${BEND.frag}` }), loose({ color: '#f3efe4', rough: .96, side: T.BackSide, alb: WORN, frag: CALM })], A = new T.Mesh(geo.f, mats[0]), B = new T.Mesh(geo.b, mats[1]); [A, B].forEach((m) => { m.frustumCulled = false; body.add(m); });
   const s1 = soft(W * 1.07, H * 1.12), s2 = soft(W * 1.5, H * 1.6); root.add(body, s1, s2);

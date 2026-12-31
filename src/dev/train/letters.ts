@@ -15,14 +15,14 @@ export interface Mail { name: string; url: string; link: string; body: string[];
 export const mails = (friends: FriendLink[], self: string): Mail[] => [{ name: 'Bob Lee', url: '#/atelier', link: '', body: ['我是 Bob Lee，今年二十岁，在悉尼。', '我喜欢写作，绘画，音乐还有miku', '一直坚持到现在很不容易吧，就在这里稍事歇息吧。'], /* 按说话的停顿换行，字句不动 */ verse: [['我是 Bob Lee，', '今年二十岁，在悉尼。'], ['我喜欢写作，绘画，音乐', '还有 miku'], ['一直坚持到现在很不容易吧，', '就在这里稍事歇息吧。']], words: { 写作: 'book', 绘画: 'card', 音乐: 'music' }, sign: 'Bob Lee', date: dateLine(), color: '#9fc6d8', self: true }, ...friends.map((f): Mail => ({ name: f.name, url: f.url, link: hostOf(f.url), body: [f.desc, ...(f.lines ?? [])], sign: f.name, date: dateLine(f.since), since: f.since, color: f.color })), { name: '虚席以待', url: `mailto:${SELF.mail}`, link: '写封信来', body: ['园门常开。', '想把你的花园连过来，', '写封信来就好。', '', `我这里：${SELF.name.split(' · ')[0]}`, hostOf(self)], sign: 'Bob Lee', date: dateLine(), color: '#d9b68c', vacant: true }];
 
 /* ---------- 纸上的字和画 ---------- */
-const PEN = '"Homemade Apple", "Zhi Mang Xing", cursive', INK = ['#23364f', '#3a2c25', '#2c3b34', '#2b2b38', '#4a3324'];
+const PEN = '"Homemade Apple", "Early Mang", "Zhi Mang Xing", cursive', INK = ['#23364f', '#3a2c25', '#2c3b34', '#2b2b38', '#4a3324'];
 /** 一行里西文用连笔，中文用行书，各量各的宽 */
 const runs = (s: string) => s.match(/[\x20-\x7eÀ-ɏ’‘]+|[^\x20-\x7eÀ-ɏ’‘]+/g) ?? [];
 const pen = (g: G, s: string, x: number, y: number, z: number, al = 0, dry = false) => { let w = 0; const R = runs(s).map((t) => { const la = /^[\x20-\x7eÀ-ɏ’‘]/.test(t); let q: number; if (la) { g.font = `${z * .62}px ${PEN}`; q = g.measureText(t).width; } else { g.save(); g.globalAlpha = 0; q = byHand(() => line(g, t, 0, -9999, z, { ls: .03 })); g.restore(); } w += q; return { t, la, q }; }); if (dry) return w; let p = x - w * al; for (const r of R) { if (r.la) { g.font = `${z * .62}px ${PEN}`; g.textAlign = 'left'; g.fillText(r.t, p, y); } else byHand(() => line(g, r.t, p, y, z, { ls: .03 })); p += r.q; } return w; };
 /* ---------- 信怎么写 ----------
    短句竖写进八行笺：称呼、正文、空行、落款，从右往左；句子长了、或有整句西文，就横写在行格纸上；两句等长的诗换大字行书。
    通篇手写：中文行书，西文连笔。行书要认得清，靠的是字大、字距收紧、每行大小一致，不靠歪斜。 */
-const XING = '"Zhi Mang Xing", cursive', ROMAN = '"Homemade Apple", "Zhi Mang Xing", cursive', RZ = .64;
+const XING = '"Early Mang", "Zhi Mang Xing", cursive', ROMAN = '"Homemade Apple", "Early Mang", "Zhi Mang Xing", cursive', RZ = .64;
 const LAT = /^[\x21-\x7eÀ-ɏ’‘]+$/, SHUT = /^[，。！？、；：”’）」』》…]$/, latin = (s: string) => /^[\x20-\x7eÀ-ɏ’‘]+$/.test(s);
 /** 写一个字：手写的出入只留一点点，看得出是写的，又不跳 */
 const ink1 = (g: G, t: string, x: number, y: number, z: number, font: string) => { const h = (k: number) => { const v = Math.sin(x * 12.9898 * k + y * 78.233 + k * 37.7) * 43758.5453; return v - Math.floor(v) - .5; }, a = g.globalAlpha, w = g.measureText(t).width / 2; g.save(); g.font = font; g.globalAlpha = a * (.95 + h(3) * .10); g.translate(x + w, y - z * .36 + h(1) * z * .018); g.rotate(h(2) * .014); g.textAlign = 'left'; g.fillText(t, -w, z * .36); g.restore(); };

@@ -2,7 +2,7 @@
 <html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/jpeg" href="/miku.jpg" />
+    <link rel="icon" type="image/png" href="/miku-icon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#FAF8F3" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#0A0F1D" media="(prefers-color-scheme: dark)" />
@@ -28,50 +28,45 @@
     <link rel="preconnect" href="%VITE_SUPABASE_URL%" crossorigin />
 
     <!-- 首页「窗边」的等待画面：不等脚本，一打开就坐在车厢里。
-         隧道里只亮着台灯；东西到一样，灯光就往外照开一圈（.w1 → .w4）；洞壁的灯掠过时照见一眼整节车厢；
-         到齐了，这幅画化进正在动的场景。画是从场景第一帧拍下来的（scripts/window-assets/posters.mjs），按屏幕宽窄挑一张。
-         全程只动 opacity / transform，脚本忙着解模型时也不卡。 -->
+         黑里台灯拧亮，车厢跟着显出来；洞壁的灯一盏盏掠过，每盏照见一回整节车厢；她隔一阵眨一下眼；
+         到齐了，这幅画化进正在动的场景。三张画都是场景自己打的光（scripts/window-assets/posters.mjs），按屏幕宽窄挑一套。
+         全程只动 opacity，都是 CSS 动画，脚本忙着解模型时也不卡。 -->
     <style>
-      #wait { position: fixed; inset: 0; z-index: 80; overflow: hidden; background: #0d0906; pointer-events: none; display: none; }
+      #wait { position: fixed; inset: 0; z-index: 80; overflow: hidden; background: #0b0705; pointer-events: none; display: none; }
       #wait[data-on] { display: block; } #wait[data-out] { opacity: 0; transition: opacity 1.1s cubic-bezier(.4, 0, .3, 1) .12s; }
-      #wait i { position: absolute; inset: 0; background: var(--pic) center / cover no-repeat; opacity: 0; transition: opacity 1.4s cubic-bezier(.3, 0, .3, 1); }
-      #wait .w0 { transition-duration: .5s; } #wait[data-pic] .w0 { opacity: .10; }
-      #wait .w1 { -webkit-mask: radial-gradient(circle min(24vmax, 46vmin) at var(--x) var(--y), #000 10%, transparent); mask: radial-gradient(circle min(24vmax, 46vmin) at var(--x) var(--y), #000 10%, transparent); }
-      #wait .w2 { -webkit-mask: radial-gradient(circle min(40vmax, 84vmin) at var(--x) var(--y), #000 20%, transparent); mask: radial-gradient(circle min(40vmax, 84vmin) at var(--x) var(--y), #000 20%, transparent); }
-      #wait .w3 { -webkit-mask: radial-gradient(circle min(66vmax, 140vmin) at var(--x) var(--y), #000 30%, transparent); mask: radial-gradient(circle min(66vmax, 140vmin) at var(--x) var(--y), #000 30%, transparent); }
-      #wait[data-n="1"] .w1, #wait[data-n="2"] :is(.w1, .w2), #wait[data-n="3"] :is(.w1, .w2, .w3), #wait[data-n="4"] :is(.w1, .w2, .w3, .w4) { opacity: 1; }
-      #wait[data-n="4"] i { transition-duration: .6s; }
-      #wait .pass { position: absolute; inset: 0; overflow: hidden; opacity: .34; transform: translateX(100%); -webkit-mask: linear-gradient(90deg, transparent, #000 45% 55%, transparent); mask: linear-gradient(90deg, transparent, #000 45% 55%, transparent); animation: w-pass 2.6s 1.1s linear infinite; }
-      #wait .pass i { opacity: 1; transition: none; transform: translateX(-100%); animation: w-stay 2.6s 1.1s linear infinite; }
+      #wait div, #wait i { position: absolute; inset: 0; } #wait div { opacity: 0; } #wait i { background: center / cover no-repeat; }
+      #wait[data-pic] div { opacity: 1; transition: opacity 1.5s cubic-bezier(.35, 0, .25, 1); }
+      #wait :is(.pass, .blink) { opacity: 0; } #wait[data-live] .pass { animation: w-pass 2.7s .9s linear infinite; } #wait[data-live] .blink { animation: w-blink 8.1s 1.5s linear infinite; }
       #wait b { position: absolute; left: 34px; top: 26px; font: 500 21px/1 "EB Garamond", Georgia, serif; letter-spacing: .02em; color: #fff6e6; opacity: .62; }
-      @keyframes w-pass { to { transform: translateX(-100%); } } @keyframes w-stay { to { transform: translateX(100%); } }
+      @keyframes w-pass { 0%, 28% { opacity: 0; } 36% { opacity: .10; } 42% { opacity: .38; } 48% { opacity: .72; } 51% { opacity: .78; } 55% { opacity: .68; } 62% { opacity: .34; } 70% { opacity: .10; } 80%, 100% { opacity: 0; } }
+      /* 眨眼挑在两盏灯中间 */ @keyframes w-blink { 0%, 24.4% { opacity: 0; } 25.3%, 26.1% { opacity: 1; } 28.2%, 100% { opacity: 0; } }
       @media (max-width: 767px) { #wait b { left: 20px; top: 18px; } }
-      @media (prefers-reduced-motion: reduce) { #wait .pass { display: none; } }
+      @media (prefers-reduced-motion: reduce) { #wait .pass, #wait .blink { display: none; } }
     </style>
 
     <link rel="alternate" type="application/rss+xml" title="Oasis · 数字花园 RSS" href="/rss.xml" />
   </head>
   <body>
-    <div id="wait" role="status" aria-label="正在坐进窗边"><i class="w0"></i><i class="w1"></i><i class="w2"></i><i class="w3"></i><i class="w4"></i><div class="pass"><i></i></div><b>Oasis</b></div>
+    <div id="wait" role="status" aria-label="正在坐进窗边"><div><i class="lamp"></i><i class="pass"></i><i class="blink"></i></div><b>Oasis</b></div>
     <script>
       (function () {
-        var el = document.getElementById('wait'), n = 0, seen = 0, glb = 0, late = 0;
-        /* 每张：名字、宽高比、台灯在画面里的位置 */
-        var PICS = [['21x9', 2.33, 48, 41], ['16x9', 1.78, 48, 41], ['16x10', 1.6, 48, 41], ['4x3', 1.33, 52, 57], ['3x4', .75, 63, 56], ['9x19', .46, 74, 56]];
-        var to = function (k) { if (k > n) { n = k; el.dataset.n = k; } };
-        /* 东西到了几样：小件陆续到，灯光走到桌上；两个模型到了，照见她；都架好了，照见整节车厢 */
-        var look = function (list) { list.getEntries().forEach(function (e) {
-          if (e.entryType === 'mark') { if (e.name === '车厢好了') to(3); return; }
-          if (e.name.indexOf('/docs/') < 0) return; seen += 1; if (/\.glb/.test(e.name)) glb += 1;
-          if (seen >= 6) to(2); if (glb >= 2) to(3); }); };
+        var el = document.getElementById('wait'), late = 0;
+        /* 每套：名字、宽高比 */
+        var PICS = [['21x9', 2.33], ['16x9', 1.78], ['16x10', 1.6], ['4x3', 1.33], ['3x4', .75], ['9x19', .46]];
+        /* 取一张贴上去。路上断了隔一秒多再取一次 */
+        var put = function (kind, name, first, then) {
+          var im = new Image(), url = '/window/' + kind + '-' + name + '.webp', again = false;
+          im.onload = function () { el.querySelector(first ? '.lamp' : '.' + kind).style.backgroundImage = 'url(' + im.src + ')'; then(); };
+          im.onerror = function () { if (again) return; again = true; setTimeout(function () { im.src = url + '?1'; }, 1200); };
+          im.fetchPriority = first ? 'high' : 'low'; im.src = url; };
         window.oasisWait = {
           show: function () { if (el.dataset.on !== undefined && el.dataset.out === undefined) return; clearTimeout(late);
-            var r = innerWidth / innerHeight, p = PICS.reduce(function (a, b) { return Math.abs(Math.log(b[1] / r)) < Math.abs(Math.log(a[1] / r)) ? b : a; }), im = new Image();
-            im.onload = function () { el.dataset.pic = ''; requestAnimationFrame(function () { to(1); }); }; im.fetchPriority = 'high'; im.onerror = function () { im.onerror = null; setTimeout(function () { im.src = im.src + '?1'; el.style.setProperty('--pic', 'url(' + im.src + ')'); }, 1200); }; im.src = '/window/wait-' + p[0] + '.webp';
-            el.style.setProperty('--pic', 'url(' + im.src + ')'); el.style.setProperty('--x', p[2] + '%'); el.style.setProperty('--y', p[3] + '%');
+            var r = innerWidth / innerHeight, name = PICS.reduce(function (a, b) { return Math.abs(Math.log(b[1] / r)) < Math.abs(Math.log(a[1] / r)) ? b : a; })[0];
             delete el.dataset.out; el.dataset.on = '';
-            try { new PerformanceObserver(look).observe({ type: 'resource', buffered: true }); new PerformanceObserver(look).observe({ type: 'mark', buffered: true }); } catch (e) { /* 不会数就一直亮着灯 */ } },
-          done: function () { to(4); el.dataset.out = ''; late = setTimeout(function () { delete el.dataset.on; }, 1400); },
+            put('wait', name, true, function () { requestAnimationFrame(function () { el.dataset.pic = ''; });
+              /* 灯先亮着；另外两张都到了，窗外才动起来 */ var left = 2, ok = function () { left -= 1; if (!left) el.dataset.live = ''; };
+              put('pass', name, false, ok); put('blink', name, false, ok); }); },
+          done: function () { el.dataset.out = ''; late = setTimeout(function () { delete el.dataset.on; delete el.dataset.live; }, 1400); },
           hide: function () { if (el.dataset.out === undefined) delete el.dataset.on; } };
         if (!/^#\/(garden|resonance|constellation|letters|lanterns|atelier|yuantu)/.test(location.hash)) window.oasisWait.show();
       })();
