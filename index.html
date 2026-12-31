@@ -67,7 +67,7 @@
         window.oasisWait = {
           show: function () { if (el.dataset.on !== undefined && el.dataset.out === undefined) return; clearTimeout(late);
             var r = innerWidth / innerHeight, p = PICS.reduce(function (a, b) { return Math.abs(Math.log(b[1] / r)) < Math.abs(Math.log(a[1] / r)) ? b : a; }), im = new Image();
-            im.onload = function () { el.dataset.pic = ''; requestAnimationFrame(function () { to(1); }); }; im.src = '/window/wait-' + p[0] + '.webp';
+            im.onload = function () { el.dataset.pic = ''; requestAnimationFrame(function () { to(1); }); }; im.fetchPriority = 'high'; im.onerror = function () { im.onerror = null; setTimeout(function () { im.src = im.src + '?1'; el.style.setProperty('--pic', 'url(' + im.src + ')'); }, 1200); }; im.src = '/window/wait-' + p[0] + '.webp';
             el.style.setProperty('--pic', 'url(' + im.src + ')'); el.style.setProperty('--x', p[2] + '%'); el.style.setProperty('--y', p[3] + '%');
             delete el.dataset.out; el.dataset.on = '';
             try { new PerformanceObserver(look).observe({ type: 'resource', buffered: true }); new PerformanceObserver(look).observe({ type: 'mark', buffered: true }); } catch (e) { /* 不会数就一直亮着灯 */ } },
