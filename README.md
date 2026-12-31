@@ -52,6 +52,7 @@ npm run dev                  # http://localhost:5173
 - **园里写的字**：`music-data/` 里的曲目介绍与心境、`src/data/` 里的语录与来信文案、文章正文（在 Supabase 里，不在仓库）。保留所有权利。
 - **歌**：曲名、专辑与歌手信息只作索引，音频与歌词版权归原权利人，本仓库不包含它们。
 - **第三方素材**：仇英《独乐园图》等馆藏画作（CC0）、开源字体（OFL）等，出处与许可见 [public/yuantu/CREDITS.md](public/yuantu/CREDITS.md)、[public/lights/CREDITS.md](public/lights/CREDITS.md)、[public/garden/CREDITS.md](public/garden/CREDITS.md)。`public/live2d/core/live2dcubismcore.min.js` 是 Live2D Cubism Core，按 [Live2D Proprietary Software License](https://www.live2d.com/eula/live2d-proprietary-software-license-agreement_en.html) 作为 Redistributable Code 随附；Miku 模型本身不在仓库里（见上）。
+- **窗边**：窗外的天气来自 [Open-Meteo](https://open-meteo.com/)（CC BY 4.0）。人物的部分动作参考了 mocap.cs.cmu.edu 的数据：The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
 
 ## 📬 联络  
 如果你觉得有想对我说的话，或探讨技术架构，或是开发心得，或是闲聊一二，欢迎通过下方链接找到我。  

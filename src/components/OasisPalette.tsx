@@ -10,13 +10,14 @@ import type { BlogPost } from '../hooks/useGarden';
 import { useCoarsePointer } from '../hooks/useCoarsePointer';
 import { emitMikuSignal } from '../lib/mikuSignal';
 import { emitRipple } from '../lib/rippleSignal';
-import { PLACE_NAME } from '../lib/places';
+import { PLACE_NAME, WINDOW_NAME } from '../lib/places';
 import { paperSoundOn, setPaperSound } from '../lib/paperSound';
 import { PALETTE_EVENT } from '../lib/palette';
 
-export type PaletteView = 'soundscape' | 'garden' | 'orchard' | 'lights' | 'atelier' | 'yuantu';
+export type PaletteView = 'welcome' | 'soundscape' | 'garden' | 'orchard' | 'lights' | 'atelier' | 'yuantu';
 // 中文名取 lib/places.ts（树测试定名后只改那一处）；园图不是 Dock 上的场所，这里是它的两扇门之一
 const VIEW_META: Record<PaletteView, { label: string; icon: string }> = {
+  welcome: { label: `${WINDOW_NAME} · Window`, icon: '🚃' },
   garden: { label: `${PLACE_NAME.garden} · Garden`, icon: '🌱' },
   soundscape: { label: `${PLACE_NAME.soundscape} · Soundscape`, icon: '🎧' },
   orchard: { label: `${PLACE_NAME.orchard} · Orchard`, icon: '🪐' },
@@ -37,7 +38,7 @@ const stripMd = (s: string) => s.replace(/[#*`>![\]()]/g, '').replace(/\s+/g, ' 
 
 interface OasisPaletteProps {
   posts: BlogPost[];
-  currentView: PaletteView | 'welcome';
+  currentView: PaletteView;
   themeLabel: string;
   onGo: (view: PaletteView) => void;
   onOpenPost: (id: string) => void;

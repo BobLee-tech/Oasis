@@ -1,5 +1,5 @@
 // src/App.tsx
-import { useState, useEffect, useRef, Suspense, lazy } from 'react';
+import { useState, useEffect, useRef, useCallback, Suspense, lazy } from 'react';
 import type { ReactNode } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { layerVariants, reducedLayerVariants, BLOOM_EASE, type RippleOrigin } from './lib/transitions';
@@ -12,6 +12,9 @@ import { isLateNight } from './lib/timeContext';
 import { termTint } from './lib/solarTerms';
 import { NIGHT_REMINDERS, MIKU_WHISPERS } from './data/quotes';
 
+// 🚃 首页是窗边；画不了 3D 的浏览器用原来的入口页
+const hasWebGL2 = (() => { try { return !!document.createElement('canvas').getContext('webgl2'); } catch { return false; } })();
+
 const WHISPERS = [...NIGHT_REMINDERS, ...MIKU_WHISPERS];
 import { useCoarsePointer } from './hooks/useCoarsePointer';
 import { getVisitorAlias } from './lib/visitor';
@@ -21,12 +24,13 @@ import { OasisTerminal } from './components/OasisTerminal';
 import { OasisBackground } from './components/OasisBackground';
 import { OasisGarden } from './components/OasisGarden';
 import { OasisBottomChrome } from './components/OasisBottomChrome';
+import { OasisWindow, loadWindow } from './components/OasisWindow';
 import { GardenViewSwitch } from './components/GardenViewSwitch';
 import { SCENE_OF } from './components/yuantu/scenes';
 import { OasisPalette, type PaletteView } from './components/OasisPalette';
 import { openPalette } from './lib/palette';
 
-// 🪷 次级场所懒加载：欢迎页首屏只需 OasisGarden 本体，其余四个场所（含各自的
+// 🪷 次级场所懒加载：首屏只需外壳（窗边的场景在 OasisWindow 里自己懒加载），其余场所（含各自的
 //    markdown/highlight.js/图表等重依赖）按需拆包，切换时才拉取，减轻首屏体积。
 const OasisOrchard = lazy(() => import('./components/OasisOrchard').then(m => ({ default: m.OasisOrchard })));
 const OasisGallery = lazy(() => import('./components/OasisGallery').then(m => ({ default: m.OasisGallery })));
@@ -258,13 +262,18 @@ const RippleBloom = ({ origin, view }: { origin: RippleOrigin; view: AppView }) 
   );
 };
 
+// 🚃 一打开就是窗边的话，不演黑场：等待画面在 index.html 里，场景的代码也不等 React，先去取
+const startAtWindow = hasWebGL2 && parseHash(window.location.hash).view === 'welcome';
+if (startAtWindow) void loadWindow().catch(() => undefined);
+else (window as unknown as { oasisWait?: { hide: () => void } }).oasisWait?.hide(); // 没有 WebGL2：收起等待画面，走旧入口页
+
 function App() {
   const { isAdmin, logout } = useAuth();
 
   const { route, navigate } = useHashRoute();
 
-  const [terminalStatus, setTerminalStatus] = useState<'checking' | 'locked' | 'granted'>('checking');
-  const [bgPhase, setBgPhase] = useState<BgPhase>('cyber');
+  const [terminalStatus, setTerminalStatus] = useState<'checking' | 'locked' | 'granted'>(startAtWindow ? 'granted' : 'checking');
+  const [bgPhase, setBgPhase] = useState<BgPhase>(startAtWindow ? 'zen' : 'cyber');
   // 🧭 带 hash 直达：刷新 / 分享链接进入 #/garden 等地址时跳过欢迎入场，直落对应场所
   const [appView, setAppView] = useState<AppView>(() => parseHash(window.location.hash).view);
   
@@ -284,6 +293,11 @@ function App() {
     y: typeof window !== 'undefined' ? window.innerHeight * 0.92 : 0,
   });
   const [waveKey, setWaveKey] = useState(0);
+
+  // 🚃 窗边起不来（没有 WebGL2、断网）就落回原来的入口页
+  const [windowOk, setWindowOk] = useState(hasWebGL2);
+  const atWindow = appView === 'welcome' && windowOk;
+  const handleWindowFail = useCallback(() => setWindowOk(false), []);
 
   // 🌫️ 转场闸门：场所交接期间给根节点打标记，让超大模糊层与混合层暂时退场。
   const [transitioning, setTransitioning] = useState(false);
@@ -312,12 +326,12 @@ function App() {
   };
 
 
-  // ⬅️ 浏览器后退 / 前进：hash 变化时把场所切回对应视图（欢迎页除外，避免误触重播入场）
+  // ⬅️ 浏览器后退 / 前进：hash 变化时把场所切回对应视图（首页是窗边时也能退回座位；退路用的旧入口页会自动进园，不回）
   //   渲染期比对上一次的 route.view，不在 effect 里 setState（省一轮级联渲染）
   const [prevRouteView, setPrevRouteView] = useState(route.view);
   if (route.view !== prevRouteView) {
     setPrevRouteView(route.view);
-    if (route.view !== 'welcome' && route.view !== appView) {
+    if ((route.view !== 'welcome' || windowOk) && route.view !== appView) {
       setWaveKey(k => k + 1);
       setAppView(route.view);
     }
@@ -369,12 +383,14 @@ function App() {
   };
 
   useEffect(() => {
+    // 🚃 坐过窗边的人自己管唱机：放着就接着放，停着也不替人放
+    if (atWindow) { hasTriggeredBGM.current = true; return; }
     if (appView !== 'welcome' && terminalStatus === 'granted' && !hasTriggeredBGM.current) {
       hasTriggeredBGM.current = true;
       // 🌙 深夜到访：陪你把声音也一并压低，呼应 NightWhisper 的关怀感
       playBGM(isLateNight() ? 0.22 : 0.4, 2500);
     }
-  }, [appView, terminalStatus]);
+  }, [appView, atWindow, terminalStatus]);
 
   const handleTerminalSuccess = () => {
     setShowTerminal(false); setBgPhase('blooming');
@@ -395,7 +411,7 @@ function App() {
   // ⌘K 命令面板：独立的 useGarden 实例（与 Gallery/Orchard 同一模式，频道名自随机，互不冲突）
   const { posts: rawAllPosts } = useGarden();
   const allPosts = filterVisible(rawAllPosts, effectiveIsAdmin);
-  const paletteView: PaletteView | 'welcome' =
+  const paletteView: PaletteView =
     appView === 'garden' || appView === 'soundscape' || appView === 'orchard' || appView === 'lights' || appView === 'atelier' || appView === 'yuantu'
       ? appView : 'welcome';
   const themeLabel = themeMode === 'auto' ? `AUTO · ${isDarkMode ? '☽' : '☼'}` : themeMode === 'light' ? 'LIGHT' : 'DARK';
@@ -415,9 +431,9 @@ function App() {
             `radial-gradient(120% 90% at 15% 12%, ${seasonTint.wash} 0%, rgba(250,248,243,0.45) 42%, transparent 70%), radial-gradient(90% 80% at 88% 92%, ${seasonTint.accent} 0%, transparent 60%)`,
         }}
       />
-      <NoiseOverlay />
+      {!atWindow && <NoiseOverlay />}
       <ClickRipples />
-      {appView !== 'yuantu' && <OasisHUD showClock={terminalStatus === 'granted' && bgPhase === 'zen'} onClockTap={handleClockTap} />}
+      {appView !== 'yuantu' && !atWindow && <OasisHUD showClock={terminalStatus === 'granted' && bgPhase === 'zen'} onClockTap={handleClockTap} />}
 
       <AnimatePresence>
         {terminalStatus === 'granted' && bgPhase === 'zen' && appView !== 'welcome' && (
@@ -464,14 +480,15 @@ function App() {
         )}
       </AnimatePresence>
 
-      <div className="pointer-events-none absolute inset-0 z-30 shadow-[inset_0_0_150px_rgba(0,0,0,0.05)] dark:shadow-[inset_0_0_150px_rgba(0,0,0,0.8)] transition-shadow duration-[1500ms]" />
-      {/* 尺牍与园图自带不透明的地，樱瓣在底下一瓣也看不见：淡出后停画 */}
-      <OasisBackground phase={bgPhase} isDark={isDarkMode} covered={appView === 'lights' || appView === 'yuantu'} />
-      {terminalStatus === 'granted' && <NightWhisper />}
+      {!atWindow && <div className="pointer-events-none absolute inset-0 z-30 shadow-[inset_0_0_150px_rgba(0,0,0,0.05)] dark:shadow-[inset_0_0_150px_rgba(0,0,0,0.8)] transition-shadow duration-[1500ms]" />}
+      {/* 窗边、尺牍与园图自带不透明的地，樱瓣在底下一瓣也看不见：淡出后停画 */}
+      <OasisBackground phase={bgPhase} isDark={isDarkMode} covered={atWindow || appView === 'lights' || appView === 'yuantu'} />
+      {terminalStatus === 'granted' && !atWindow && <NightWhisper />}
       <div className="relative w-full h-full flex items-center justify-center z-10">
         <AnimatePresence mode="wait">
           {terminalStatus === 'checking' && <motion.div key="checking" className="absolute inset-0 bg-[#050505] z-50" exit={{ opacity: 0, transition: { duration: 1 } }} />}
-          {terminalStatus === 'granted' && bgPhase === 'zen' && appView === 'welcome' && (
+          {terminalStatus === 'granted' && bgPhase === 'zen' && atWindow && <OasisWindow key="window" onGo={handleViewChange} onFail={handleWindowFail} />}
+          {terminalStatus === 'granted' && bgPhase === 'zen' && appView === 'welcome' && !windowOk && (
             <OasisGarden key="garden" visitorName={effectiveIsAdmin ? "Bob Lee" : (getVisitorAlias() ?? "Visitor")} isReturningUser={effectiveIsAdmin || getVisitorAlias() !== null} onEnterGarden={() => handleViewChange('garden')} onOpenScroll={() => handleViewChange('yuantu')} />
           )}
           {terminalStatus === 'granted' && bgPhase === 'zen' && appView !== 'welcome' && (

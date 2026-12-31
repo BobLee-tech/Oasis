@@ -21,5 +21,7 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["src"]
+  "include": ["src"],
+  // 窗边的两份旧试看页，跟不上现在的场景了；正式网站不引用它们
+  "exclude": ["src/dev/face", "src/dev/intro"]
 }

@@ -1,0 +1,32 @@
+<!doctype html><meta charset="utf-8"><title>烘云</title><body style="margin:0;background:#4a84c4"><script type="module">
+// 烘云：把一圈积云先算好存成贴图。红=高太阳照到的，绿=低太阳照到的，蓝=天光，透明度=云的厚薄。
+// 横向 120 度首尾相接，纵向 0 到 30 度。?w=4096 定宽度，结果在 window.save()
+const W = +(new URLSearchParams(location.search).get('w') ?? 1024), H = W / 4, T = 128;
+const c = document.createElement('canvas'); c.width = W; c.height = H; c.style.cssText = 'width:100vw;display:block'; document.body.append(c);
+const g = c.getContext('webgl2', { preserveDrawingBuffer: true, premultipliedAlpha: false, antialias: false });
+let s = 11; const R = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+// 一朵云 = 一堆球：底平，中间高
+const cloud = (x, y, w, h, n) => { const o = []; for (let i = 0; i < n; i++) { const a = (i + .5) / n * 2 - 1 + (R() - .5) * .25, top = Math.pow(Math.max(0, 1 - a * a), .8) * (.55 + .45 * R()), r = (.16 + .20 * R()) * h * (.55 + .6 * top) + w * .05; o.push([x + a * w, y + r * .55 + top * h * .62 * R(), (R() - .5) * w * .5, r]); } o.push([x + (R() - .5) * w * .4, y + h * .40, 0, h * .38]); return o; };
+const layers = [
+  [cloud(1.1, .18, .9, .34, 11), cloud(3.6, .20, 1.2, .40, 13), cloud(6.3, .16, .8, .28, 10), cloud(8.4, .19, 1.1, .46, 13), cloud(10.9, .17, .8, .30, 10)],
+  [cloud(2.2, .34, 1.2, .95, 22), cloud(7.2, .36, 1.3, 1.50, 26), cloud(8.6, .36, .8, .62, 14), cloud(10.5, .40, .7, .46, 12)],
+  [cloud(4.9, 1.35, .75, .42, 12), cloud(9.3, 1.75, .9, .46, 13), cloud(.3, 1.95, .8, .40, 12), cloud(6.4, 2.35, .7, .30, 10)],
+].map((l) => l.flat());
+const fs = (n) => `#version 300 es
+precision highp float; out vec4 o; uniform vec4 S[${n}]; uniform float fz, base; uniform vec2 res;
+vec3 h3(vec3 p){ p.x = mod(p.x, 4096.); p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yxx) * p.zyx); }
+// 倒过来的胞格噪声：一团一团的鼓包；横向按周期接上
+float wo(vec3 p, float per){ vec3 i = floor(p), f = p - i; float d = 1.; for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) for (int z = -1; z <= 1; z++) { vec3 b = vec3(x, y, z), q = i + b; q.x = mod(q.x, per); vec3 r = b + h3(q) - f; d = min(d, dot(r, r)); } return 1. - sqrt(d); }
+float bil(vec3 p, int oc){ float a = .58, s = 0., f = fz; for (int i = 0; i < oc; i++) { s += a * (wo(p * f + float(i) * 7., 12. * f) - .45); a *= .5; f *= 2.; } return s; }
+float sd(vec3 p){ float d = 9.; for (int i = 0; i < ${n}; i++) { vec3 q = p - S[i].xyz; q.x = mod(q.x + 6., 12.) - 6.; float e = length(q) - S[i].w, k = .07; float h = max(k - abs(d - e), 0.) / k; d = min(d, e) - h * h * k * .25; } return d; }
+float den(vec3 p, int oc){ float d = sd(p); if (d > .34) return -d; float flat0 = smoothstep(-.02, .07, p.y - S[0].y * 0. - (base + .03 * sin(p.x * 5.))); d = d - bil(p, oc) * (.86 / fz) - .015 + (1. - flat0) * .22; return clamp(-d * 9., 0., 1.); }
+float sun(vec3 p, vec3 l){ float s = 0., t = .015; for (int i = 0; i < 7; i++) { s += max(den(p + l * t, 2), 0.) * t * .75; t *= 1.62; } return s; }
+void main(){ vec2 u = gl_FragCoord.xy / res; vec3 p = vec3(u.x * 12., u.y * 3., 1.3); float T = 1., st; vec3 L = vec3(0.); vec3 l1 = normalize(vec3(.45, .80, .30)), l2 = normalize(vec3(.80, .22, .25)); 
+  for (int i = 0; i < 120; i++) { if (p.z < -1.3 || T < .01) break; float d = den(p, 5); if (d <= 0.) { p.z -= max(.02, -d * .75 - .05); continue; } st = .016; float a = 1. - exp(-d * st * 62.); float s1 = sun(p, l1), s2 = sun(p, l2); float am = exp(-max(den(p + vec3(0, .10, .05), 2), 0.) * .9 - max(den(p + vec3(0, .26, .1), 2), 0.) * .8); vec3 e = vec3(exp(-s1 * 9.) * .78 + exp(-s1 * 2.2) * .22, exp(-s2 * 9.) * .74 + exp(-s2 * 2.) * .26, am); L += e * a * T; T *= 1. - a; p.z -= st; }
+  float A = 1. - T; o = vec4(A > .001 ? L / A : vec3(0.), A); }`;
+g.enable(g.BLEND); g.blendFuncSeparate(g.SRC_ALPHA, g.ONE_MINUS_SRC_ALPHA, g.ONE, g.ONE_MINUS_SRC_ALPHA); g.clearColor(.5, .5, .5, 0); g.clear(g.COLOR_BUFFER_BIT); g.enable(g.SCISSOR_TEST);
+for (const [i, S] of layers.entries()) { const p = g.createProgram(); for (const [t, x] of [[g.VERTEX_SHADER, '#version 300 es\nvoid main(){ vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); gl_Position = vec4(p * 2. - 1., 0., 1.); }'], [g.FRAGMENT_SHADER, fs(S.length)]]) { const h = g.createShader(t); g.shaderSource(h, x); g.compileShader(h); if (!g.getShaderParameter(h, g.COMPILE_STATUS)) console.error(g.getShaderInfoLog(h)); g.attachShader(p, h); } g.linkProgram(p); g.useProgram(p);
+  g.uniform4fv(g.getUniformLocation(p, 'S'), S.flat()); g.uniform1f(g.getUniformLocation(p, 'fz'), [4, 2, 3][i]); g.uniform1f(g.getUniformLocation(p, 'base'), [.17, .36, -9][i]); g.uniform2f(g.getUniformLocation(p, 'res'), W, H); g.viewport(0, 0, W, H);
+  for (let y = 0; y < H; y += T) for (let x = 0; x < W; x += T) { g.scissor(x, y, T, T); g.drawArrays(g.TRIANGLES, 0, 3); g.finish(); if (x % 1024 === 0) await new Promise((f) => setTimeout(f)); } }
+window.save = () => c.toDataURL('image/webp', .92); window.READY = true;
+</script>

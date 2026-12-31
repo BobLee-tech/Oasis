@@ -1,0 +1,15 @@
+{
+ "cabin": "cabin21",
+ "glb": "bbf32a0f4a993502dcad94924b8d9356ff0293e7",
+ "py": {
+  "bake.py": "47d2d1d3f3b0a7908f26761b0f4d3fbe1e3441c7",
+  "bare.py": "541b2b8b4a5aab9898f70d6580cebf4fa29c734d",
+  "catch.py": "cb6260e4f3b542da81240b0ab1fb2c87032913ad",
+  "desk.py": "480b0c5719f7f097f546b479a502653104694d04",
+  "girl.py": "c4c37903b350f4da018691a3f42fa88d50734bb7",
+  "hair.py": "83e7c7e5944490080b778e95e4b9d551e61e62e1",
+  "props.py": "3e411909139f593111ce507bc52cf8e030b78038",
+  "scene.py": "ef69d4cfd1eb7679b2d1f3f3a1cecb95c85ebcf6",
+  "trees.py": "665cc866ef81125cb20af07c1309567f368b8672"
+ }
+}

@@ -24,9 +24,58 @@
     <meta name="twitter:description" content="一处温柔疗愈、带着禅意的数字花园。" />
     <meta name="twitter:image" content="/miku.jpg" />
 
+    <!-- 文章从这里来：先把线接上 -->
+    <link rel="preconnect" href="%VITE_SUPABASE_URL%" crossorigin />
+
+    <!-- 首页「窗边」的等待画面：不等脚本，一打开就坐在车厢里。
+         隧道里只亮着台灯；东西到一样，灯光就往外照开一圈（.w1 → .w4）；洞壁的灯掠过时照见一眼整节车厢；
+         到齐了，这幅画化进正在动的场景。画是从场景第一帧拍下来的（scripts/window-assets/posters.mjs），按屏幕宽窄挑一张。
+         全程只动 opacity / transform，脚本忙着解模型时也不卡。 -->
+    <style>
+      #wait { position: fixed; inset: 0; z-index: 80; overflow: hidden; background: #0d0906; pointer-events: none; display: none; }
+      #wait[data-on] { display: block; } #wait[data-out] { opacity: 0; transition: opacity 1.1s cubic-bezier(.4, 0, .3, 1) .12s; }
+      #wait i { position: absolute; inset: 0; background: var(--pic) center / cover no-repeat; opacity: 0; transition: opacity 1.4s cubic-bezier(.3, 0, .3, 1); }
+      #wait .w0 { transition-duration: .5s; } #wait[data-pic] .w0 { opacity: .10; }
+      #wait .w1 { -webkit-mask: radial-gradient(circle min(24vmax, 46vmin) at var(--x) var(--y), #000 10%, transparent); mask: radial-gradient(circle min(24vmax, 46vmin) at var(--x) var(--y), #000 10%, transparent); }
+      #wait .w2 { -webkit-mask: radial-gradient(circle min(40vmax, 84vmin) at var(--x) var(--y), #000 20%, transparent); mask: radial-gradient(circle min(40vmax, 84vmin) at var(--x) var(--y), #000 20%, transparent); }
+      #wait .w3 { -webkit-mask: radial-gradient(circle min(66vmax, 140vmin) at var(--x) var(--y), #000 30%, transparent); mask: radial-gradient(circle min(66vmax, 140vmin) at var(--x) var(--y), #000 30%, transparent); }
+      #wait[data-n="1"] .w1, #wait[data-n="2"] :is(.w1, .w2), #wait[data-n="3"] :is(.w1, .w2, .w3), #wait[data-n="4"] :is(.w1, .w2, .w3, .w4) { opacity: 1; }
+      #wait[data-n="4"] i { transition-duration: .6s; }
+      #wait .pass { position: absolute; inset: 0; overflow: hidden; opacity: .34; transform: translateX(100%); -webkit-mask: linear-gradient(90deg, transparent, #000 45% 55%, transparent); mask: linear-gradient(90deg, transparent, #000 45% 55%, transparent); animation: w-pass 2.6s 1.1s linear infinite; }
+      #wait .pass i { opacity: 1; transition: none; transform: translateX(-100%); animation: w-stay 2.6s 1.1s linear infinite; }
+      #wait b { position: absolute; left: 34px; top: 26px; font: 500 21px/1 "EB Garamond", Georgia, serif; letter-spacing: .02em; color: #fff6e6; opacity: .62; }
+      @keyframes w-pass { to { transform: translateX(-100%); } } @keyframes w-stay { to { transform: translateX(100%); } }
+      @media (max-width: 767px) { #wait b { left: 20px; top: 18px; } }
+      @media (prefers-reduced-motion: reduce) { #wait .pass { display: none; } }
+    </style>
+
     <link rel="alternate" type="application/rss+xml" title="Oasis · 数字花园 RSS" href="/rss.xml" />
   </head>
   <body>
+    <div id="wait" role="status" aria-label="正在坐进窗边"><i class="w0"></i><i class="w1"></i><i class="w2"></i><i class="w3"></i><i class="w4"></i><div class="pass"><i></i></div><b>Oasis</b></div>
+    <script>
+      (function () {
+        var el = document.getElementById('wait'), n = 0, seen = 0, glb = 0, late = 0;
+        /* 每张：名字、宽高比、台灯在画面里的位置 */
+        var PICS = [['21x9', 2.33, 48, 41], ['16x9', 1.78, 48, 41], ['16x10', 1.6, 48, 41], ['4x3', 1.33, 52, 57], ['3x4', .75, 63, 56], ['9x19', .46, 74, 56]];
+        var to = function (k) { if (k > n) { n = k; el.dataset.n = k; } };
+        /* 东西到了几样：小件陆续到，灯光走到桌上；两个模型到了，照见她；都架好了，照见整节车厢 */
+        var look = function (list) { list.getEntries().forEach(function (e) {
+          if (e.entryType === 'mark') { if (e.name === '车厢好了') to(3); return; }
+          if (e.name.indexOf('/docs/') < 0) return; seen += 1; if (/\.glb/.test(e.name)) glb += 1;
+          if (seen >= 6) to(2); if (glb >= 2) to(3); }); };
+        window.oasisWait = {
+          show: function () { if (el.dataset.on !== undefined && el.dataset.out === undefined) return; clearTimeout(late);
+            var r = innerWidth / innerHeight, p = PICS.reduce(function (a, b) { return Math.abs(Math.log(b[1] / r)) < Math.abs(Math.log(a[1] / r)) ? b : a; }), im = new Image();
+            im.onload = function () { el.dataset.pic = ''; requestAnimationFrame(function () { to(1); }); }; im.src = '/window/wait-' + p[0] + '.webp';
+            el.style.setProperty('--pic', 'url(' + im.src + ')'); el.style.setProperty('--x', p[2] + '%'); el.style.setProperty('--y', p[3] + '%');
+            delete el.dataset.out; el.dataset.on = '';
+            try { new PerformanceObserver(look).observe({ type: 'resource', buffered: true }); new PerformanceObserver(look).observe({ type: 'mark', buffered: true }); } catch (e) { /* 不会数就一直亮着灯 */ } },
+          done: function () { to(4); el.dataset.out = ''; late = setTimeout(function () { delete el.dataset.on; }, 1400); },
+          hide: function () { if (el.dataset.out === undefined) delete el.dataset.on; } };
+        if (!/^#\/(garden|resonance|constellation|letters|lanterns|atelier|yuantu)/.test(location.hash)) window.oasisWait.show();
+      })();
+    </script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

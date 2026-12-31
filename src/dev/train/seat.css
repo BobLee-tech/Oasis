@@ -1,0 +1,9 @@
+/* 窗边自己要的底子。演示页另外带着 qushui.css、gu.css；正式网站不带那两份（里面有 .page、.head 这类全局名字），只靠这里 */
+.train { font-size: 17px; line-height: 1.7; -webkit-font-smoothing: antialiased; z-index: 0; }
+.train .stage { opacity: 0; transition: opacity 1.6s; } .train[data-ready] .stage { opacity: 1; }
+.train :where(h1, h2, h3, p, ol) { margin: 0; padding: 0; font-weight: 400; list-style: none; } .train :where(small, b) { font-weight: 400; }
+/* 正式网站里站名是去别处的门：露过面以后淡淡留着；看书看信时收起来 */
+.train[data-site][data-ready] .mk { opacity: .62; animation: none; transition: opacity .6s; padding: 12px 14px; margin: -12px -14px; } .train[data-site][data-ready] .mk:is(:hover, :focus-visible) { opacity: 1; }
+.train[data-site]:not([data-spot="home"]) .mk:not(:hover, :focus-visible) { opacity: 0; }
+/* 正式网站的等待画面在 index.html 里（一打开就有，不等脚本），这里不再盖一层隧道，也不慢慢淡入：由那幅画自己化开 */
+.train[data-site] .tunnel { display: none; } .train[data-site] .stage { transition: none; }

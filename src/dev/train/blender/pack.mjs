@@ -1,0 +1,3 @@
+// 烘好的 png → docs/train/*.webp：node src/dev/train/blender/pack.mjs <out 目录>
+import sharp from 'sharp'; import { copyFileSync } from 'node:fs';
+const o = process.argv[2], d = 'docs/train/'; await Promise.all(['room', 'table', 'props'].flatMap((a) => ['color', 'sky', 'high', 'low', 'lamp'].map((k) => sharp(`${o}/${a}_${k}.png`, { limitInputPixels: false }).webp(a === 'room' && k !== 'color' ? { nearLossless: true, quality: 60 } : { quality: k === 'color' ? 88 : 92, smartSubsample: true }).toFile(`${d}${a}_${k}.webp`)))); ['awan.glb', 'cabin.glb'].forEach((f) => copyFileSync(`${o}/${f}`, d + f));

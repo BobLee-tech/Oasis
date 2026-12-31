@@ -1,11 +1,11 @@
-// 🧭 四个顶层场所的稳定入口。星图不占格子：它是文章的另一种看法，入口在文章页顶上的
+// 🧭 四个顶层场所的稳定入口，最前面一格是回窗边（首页）。星图不占格子：它是文章的另一种看法，入口在文章页顶上的
 //   「列表 / 星图」切换（GardenViewSwitch）；在星图时这里亮「花园」，再点一下回到列表。
 // 24 网格 / 20×20 live area / 统一 1.6px 描边；色彩只表达「当前所在」，
 // 各场所的情绪色留给页面与涟漪，不让导航同时说五种语言。
 import React from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import type { AppView } from '../types/auth';
-import { PLACE_NAME } from '../lib/places';
+import { PLACE_NAME, WINDOW_NAME } from '../lib/places';
 
 interface OasisDockProps {
   currentView: AppView;
@@ -13,7 +13,7 @@ interface OasisDockProps {
 }
 
 interface DockItem {
-  view: Exclude<AppView, 'welcome' | 'echoes' | 'orchard' | 'yuantu'>;
+  view: Exclude<AppView, 'echoes' | 'orchard' | 'yuantu'>;
   label: string;
   shortLabel: string;
   icon: React.ReactNode;
@@ -28,6 +28,14 @@ const svgProps = {
   strokeLinejoin: 'round' as const,
   className: 'w-[21px] h-[21px] md:w-[22px] md:h-[22px]',
 };
+
+const WindowIcon = () => (
+  <svg {...svgProps}>
+    {/* 窗边：一扇车窗，窗外一线山 */}
+    <rect x="3.5" y="4.5" width="17" height="15" rx="3.4" />
+    <path d="m3.9 15.2 4.6-4.4 3.6 3.2 3-2.4 5.1 4" />
+  </svg>
+);
 
 const ResonanceIcon = () => (
   <svg {...svgProps}>
@@ -64,6 +72,7 @@ const LetterIcon = () => (
 );
 
 const DOCK_ITEMS: DockItem[] = [
+  { view: 'welcome', label: 'Window', shortLabel: WINDOW_NAME, icon: <WindowIcon /> },
   { view: 'soundscape', label: 'Resonance', shortLabel: PLACE_NAME.soundscape, icon: <ResonanceIcon /> },
   { view: 'garden', label: 'Garden', shortLabel: PLACE_NAME.garden, icon: <GardenIcon /> },
   { view: 'atelier', label: 'Atelier', shortLabel: PLACE_NAME.atelier, icon: <AtelierIcon /> },
@@ -89,7 +98,8 @@ export const OasisDock: React.FC<OasisDockProps> = ({ currentView, onViewChange 
   return (
     <nav aria-label="主要场所" data-oasis-avoid className="pointer-events-auto relative z-10">
       <div className="relative isolate flex items-center gap-0.5 md:gap-2.5 p-2 md:p-2.5 rounded-[24px] md:rounded-[26px] bg-white/55 dark:bg-[#0A0F1D]/70 border border-white/55 dark:border-white/10 border-t-white/80 dark:border-t-white/20 backdrop-blur-2xl shadow-[0_18px_44px_-20px_rgba(15,23,42,0.34),inset_0_1px_0_rgba(255,255,255,0.42)] dark:shadow-[0_20px_48px_-20px_rgba(0,0,0,0.72),inset_0_1px_0_rgba(255,255,255,0.08)] transition-colors duration-700">
-        {DOCK_ITEMS.map((item) => {
+        {/* 坐在窗边时不必再放一扇回窗边的门 */}
+        {DOCK_ITEMS.filter((item) => item.view !== 'welcome' || currentView !== 'welcome').map((item) => {
           const isActive = here === item.view;
 
           return (

@@ -1,0 +1,5 @@
+// 风的试看页：npx vite --config src/dev/breeze/vite.config.ts，打开 http://localhost:5212/docs/breeze.html
+// 直接用 src/dev/train 的现成代码，只在内存里套上 patches.mjs，源码不动。
+import { resolve } from 'node:path'; import { tmpdir } from 'node:os'; import { defineConfig, mergeConfig, type ConfigEnv, type UserConfig } from 'vite'; import base from '../../../vite.config';
+import { PATCH, apply } from './patches.mjs';
+export default defineConfig(async (env: ConfigEnv) => mergeConfig(typeof base === 'function' ? await (base as (e: ConfigEnv) => UserConfig | Promise<UserConfig>)(env) : base as UserConfig, { root: resolve(import.meta.dirname, '../../..'), cacheDir: resolve(tmpdir(), 'oasis-breeze-vite'), plugins: [{ name: 'breeze', enforce: 'pre', transform(code: string, id: string) { const n = /\/src\/dev\/((?:train|incense)\/[^/?]+)/.exec(id)?.[1]; return n && n in PATCH ? { code: apply(n, code), map: null } : null; } }], server: { port: 5212, strictPort: true, proxy: { '/__img': { target: 'https://img.boblee.dev', changeOrigin: true, rewrite: (p: string) => p.slice(6) } } } }));

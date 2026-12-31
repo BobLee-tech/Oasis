@@ -1,0 +1,5 @@
+// 烘好的 png → webp：node src/dev/incense/blender/pack.mjs <工作目录> [放到哪]。桌面那几样照 train/blender/pack-cabin.mjs 和 pack-bare.mjs 的做法，只多一张 incense
+import sharp from 'sharp'; import { execFileSync } from 'node:child_process'; import { mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
+const [w, d = 'docs/incense/cabin/'] = process.argv.slice(2); mkdirSync(d, { recursive: true });
+for (const [f, dir] of [['pack-cabin.mjs', `${w}/out`], ['pack-bare.mjs', `${w}/bare`]]) { const t = readFileSync(`src/dev/train/blender/${f}`, 'utf8'); if (!/docs\/train\/cabin\d+\//.test(t)) throw new Error(`${f} 里找不到素材目录`); const tmp = `src/dev/incense/blender/.${f}`; writeFileSync(tmp, t.replace(/docs\/train\/cabin\d+\//g, d)); try { execFileSync('node', [tmp, dir], { stdio: 'inherit' }); } finally { rmSync(tmp); } }
+for (const k of ['color', 'sky', 'high', 'low', 'lamp']) await sharp(`${w}/out/incense_${k}.png`).webp({ quality: k === 'color' ? 92 : 94, smartSubsample: true }).toFile(`${d}incense_${k}.webp`); console.log('好了', d);

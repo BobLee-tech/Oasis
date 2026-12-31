@@ -1,0 +1,79 @@
+// 🚃 窗边：正式首页。火车窗边坐着奈，桌上的书是文章、唱机是曲库、信是尺牍、手机是工坊的三件作品。
+//   场景本身在 src/dev/train/（Seat.tsx 起头，全程 three.js，不进首屏包），与演示页 docs/train.html 同一份代码。
+//   这里只管三件事：懒加载、起不来时交回原来的入口页（onFail）、站名点开后去别处的那一排门。
+import { Component, Suspense, lazy, useCallback, useEffect, useState, type ReactNode } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import type { AppView } from '../types/auth';
+import { PLACE_NAME } from '../lib/places';
+import { openPalette } from '../lib/palette';
+import { OasisDock } from './OasisDock';
+
+/* eslint-disable-next-line react-refresh/only-export-components -- App 在渲染前就先去取 */
+export const loadWindow = () => import('../dev/train/Seat').then((m) => ({ default: m.Site }));
+const Site = lazy(loadWindow);
+
+/** 等待画面：index.html 里那段（车厢里先亮一盏灯）。坐定过一次以后，回来就不再等 */
+const wait = () => (window as unknown as { oasisWait?: { show: () => void; done: () => void; hide: () => void } }).oasisWait;
+let seated = false;
+
+class Guard extends Component<{ onFail: () => void; children: ReactNode }, { bad: boolean }> {
+  state = { bad: false };
+  static getDerivedStateFromError() { return { bad: true }; }
+  componentDidCatch() { this.props.onFail(); }
+  render() { return this.state.bad ? null : this.props.children; }
+}
+
+interface OasisWindowProps {
+  onGo: (view: AppView, origin?: { x: number; y: number }) => void;
+  /** 没有 WebGL2、断网、脚本没下来：换回原来的入口页 */
+  onFail: () => void;
+}
+
+const link = 'min-h-11 px-4 font-serif text-[15px] tracking-[0.12em] text-[#fff6e4] cursor-pointer rounded-full outline-none hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-[#39C5BB] transition-colors';
+
+export const OasisWindow = ({ onGo, onFail }: OasisWindowProps) => {
+  const [open, setOpen] = useState(false);
+  const reduce = !!useReducedMotion();
+  const ready = useCallback(() => { seated = true; wait()?.done(); }, []);
+  useEffect(() => { if (!seated) wait()?.show(); return () => wait()?.hide(); }, []);
+  const toggle = useCallback(() => setOpen((v) => !v), []);
+
+  // 门开着时，Esc 只关门，不传给场景
+  useEffect(() => {
+    if (!open) return;
+    const f = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); setOpen(false); } };
+    window.addEventListener('keydown', f, true);
+    return () => window.removeEventListener('keydown', f, true);
+  }, [open]);
+
+  return (
+    <motion.div
+      className="absolute inset-0"
+      initial={{ opacity: seated ? 0 : 1 }} animate={{ opacity: 1, transition: { duration: 0.6 } }} exit={{ opacity: 0, transition: { duration: 0.45 } }}
+    >
+      <Guard onFail={onFail}>
+        <Suspense fallback={<div className="absolute inset-0 bg-[#0d0906]" aria-hidden />}>
+          <Site onName={toggle} onFail={onFail} onReady={ready} />
+        </Suspense>
+      </Guard>
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            key="doors"
+            className="fixed inset-0 z-[90] flex flex-col items-center justify-end gap-2 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] bg-gradient-to-t from-[#140b06]/70 via-[#140b06]/15 to-transparent"
+            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: reduce ? 0.1 : 0.28 }}
+            onClick={(e) => { if (e.target === e.currentTarget) setOpen(false); }}
+          >
+            <div className="flex items-center gap-1">
+              <button type="button" className={link} onClick={() => onGo('orchard')}>{PLACE_NAME.orchard}</button>
+              <button type="button" className={link} onClick={() => onGo('yuantu')}>展卷看园</button>
+              <button type="button" className={link} onClick={() => { setOpen(false); openPalette(); }}>寻找</button>
+            </div>
+            <OasisDock currentView="welcome" onViewChange={onGo} />
+            <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer" className="px-3 py-1 font-serif text-xs text-[#fff6e4]/80 hover:text-[#fff6e4] rounded outline-none focus-visible:ring-2 focus-visible:ring-[#39C5BB]">窗外的天气来自 Open-Meteo</a>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </motion.div>
+  );
+};

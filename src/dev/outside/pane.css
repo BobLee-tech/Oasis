@@ -1,0 +1,6 @@
+/* 在窗前歇着手：四秒不动，按钮和底下那道暗影也退开，只剩窗外；一动就回来 */
+.train[data-spot="window"][data-rest] .bar:not(:focus-within) { opacity: 0; transition: opacity 1.2s; }
+.train[data-spot="window"][data-rest]:not(:has(.bar :focus-visible))::after { opacity: 0; transition: opacity 1.2s; }
+.train[data-spot="window"][data-rest] .stage canvas { cursor: none; }
+
+/* 不下雨，玻璃上起不了雾 */ .train[data-dry] .bar .breath { display: none; }
