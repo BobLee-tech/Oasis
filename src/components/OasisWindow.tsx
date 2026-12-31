@@ -9,7 +9,7 @@ import { openPalette } from '../lib/palette';
 import { OasisDock } from './OasisDock';
 
 /* eslint-disable-next-line react-refresh/only-export-components -- App 在渲染前就先去取 */
-export const loadWindow = () => import('../dev/train/Seat').then((m) => ({ default: m.Site }));
+export const loadWindow = () => import('../dev/train/Seat').catch(() => new Promise((k) => setTimeout(k, 1500)).then(() => import('../dev/train/Seat'))).then((m) => ({ default: m.Site })); // 断一次就再取一次
 const Site = lazy(loadWindow);
 
 /** 等待画面：index.html 里那段（车厢里先亮一盏灯）。坐定过一次以后，回来就不再等 */
