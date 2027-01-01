@@ -166,8 +166,32 @@ const toRow = (p: BlogPost) => ({
   series: p.series ?? null, slug: p.slug ?? null, share_token: p.shareToken ?? null,
 });
 
+/** 问云端要全部文章。第一次来、手里什么都没有时多问两回：多半只是路上断了一下 */
+const askCloud = async (times: number) => {
+  for (let i = 1; ; i += 1) {
+    const { data, error } = await supabase.from(TABLE).select('*');
+    if (!error) return data;
+    if (i >= times) throw error;
+    await new Promise(r => setTimeout(r, 1200 * i));
+  }
+};
+
+/**
+ * 一打开要的那一份，全站几处（阅读、⌘K、星图、窗边）共用，只取一次。
+ * 没登录的人由 index.html 里那几行在脚本下完之前就先问好了（window.oasisPosts）；没问到照常再问。
+ */
+let first: Promise<unknown[] | null> | null = null;
+const firstPosts = (times: number) => (first ??= (async () => {
+  const w = window as unknown as { oasisPosts?: Promise<unknown> };
+  const early = await w.oasisPosts;
+  delete w.oasisPosts;
+  return Array.isArray(early) && early.length > 0 ? early as unknown[] : askCloud(times);
+})().finally(() => { setTimeout(() => { first = null; }, 4000); }));
+
 export const useGarden = () => {
   const [posts, setPosts] = useState<BlogPost[]>(() => readCache() ?? []);
+  // 云端问过一次、有了说法（拿到了，或确实拿不到）。在这之前列表空着只是还没到，别说成「没有文章」
+  const [settled, setSettled] = useState(false);
   // 云端是否可用：失败一次即标记，后续写入只走本地，保持离线可用
   const cloudOk = useRef(true);
   // 始终持有最新 posts，供事件回调读取，避免把 posts 列进 useCallback 依赖造成订阅反复重建
@@ -182,11 +206,12 @@ export const useGarden = () => {
     writeCache(sorted);
   }, []);
 
-  const fetchCloud = useCallback(async () => {
+  const fetchCloud = useCallback(async (fresh = true) => {
     try {
-      const { data, error } = await supabase.from(TABLE).select('*');
-      if (error) throw error;
+      const times = readCache() ? 1 : 3;
+      const data = await (fresh ? askCloud(times) : firstPosts(times));
       cloudOk.current = true;
+      setSettled(true);
       if (data && data.length > 0) {
         commit((data as PostRow[]).map(fromRow));
       } else if (!readCache()) {
@@ -195,17 +220,19 @@ export const useGarden = () => {
         supabase.from(TABLE).insert(DEFAULT_POSTS.map(toRow)).then(({ error: e }) => { if (e) cloudOk.current = false; });
       }
     } catch {
-      // 云端不可用（离线 / 表未建 / 凭证缺失）：回落本地缓存，无缓存则播种默认
-      cloudOk.current = false;
+      // 云端不可用（离线 / 表未建 / 凭证缺失）：有缓存就用缓存
       const cached = readCache();
-      commit(cached ?? DEFAULT_POSTS);
+      cloudOk.current = false;
+      setSettled(true);
+      if (cached) commit(cached);
+      else { postsRef.current = DEFAULT_POSTS; setPosts(DEFAULT_POSTS); } // 占位的那篇只垫着，不存进本机，下次来照样去云端取
     }
   }, [commit]);
 
   useEffect(() => {
     // fetchCloud 的 setState 都在 await 之后，不是同步级联渲染；编译器看不穿 async，这里放行
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    fetchCloud();
+    fetchCloud(false);
     // 🛰️ 实时订阅：任意端增删改 → 本地刷新，博客与星图同步。
     // ⚠️ 频道名必须每个 hook 实例唯一：博客与星图（OasisGallery / OasisOrchard）会在切换转场时
     //    短暂同时挂载，两个 useGarden 实例若共用固定频道名，第二个 .on() 会在该频道 subscribe() 之后
@@ -289,7 +316,7 @@ export const useGarden = () => {
     return { count: all.length };
   }, []);
 
-  return { posts, plantSeed, updateSeed, uprootSeed, syncToCloud };
+  return { posts, settled: settled || posts.length > 0, plantSeed, updateSeed, uprootSeed, syncToCloud };
 };
 
 // 🔒 草稿可见性：RLS 已在服务端把草稿挡在匿名读取之外，这层过滤只为「访客模拟」开关服务——

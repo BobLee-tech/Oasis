@@ -137,7 +137,7 @@ const GrowthGlyph: React.FC<{ growth: Growth; color: string }> = ({ growth, colo
 };
 
 export const OasisGallery: React.FC<OasisGalleryProps> = ({ isAdmin }) => {
-  const { posts: rawPosts, plantSeed, updateSeed, uprootSeed, syncToCloud } = useGarden();
+  const { posts: rawPosts, settled, plantSeed, updateSeed, uprootSeed, syncToCloud } = useGarden();
   // 🔒 admin 本人已登录会话会连草稿一并拉下来；「模拟访客」时在客户端滤掉，模拟才名副其实
   // ⚠️ posts 是「能被直接导航/引用到」的集合（深链、反向链接、合集目录都靠它），
   //   unlisted 故意留在里面——分享链接打开后，文章本身该正常渲染。
@@ -630,7 +630,6 @@ export const OasisGallery: React.FC<OasisGalleryProps> = ({ isAdmin }) => {
   const [resColor, setResColor] = useState('#39C5BB');
   const [isResFocused, setIsResFocused] = useState(false);
   const [isResSubmitting, setIsResSubmitting] = useState(false);
-  const [commentPromptReached, setCommentPromptReached] = useState(false);
   const [commentInView, setCommentInView] = useState(false);
   const commentsRef = useRef<HTMLDivElement>(null);
 
@@ -660,14 +659,13 @@ export const OasisGallery: React.FC<OasisGalleryProps> = ({ isAdmin }) => {
     if (!activePost) return;
     let observer: IntersectionObserver | null = null;
     const frame = requestAnimationFrame(() => {
-      setCommentPromptReached(false);
       setCommentInView(false);
       const section = commentsRef.current;
       const root = readerRef.current;
       if (!section || !root) return;
       observer = new IntersectionObserver(
         ([entry]) => setCommentInView(entry.isIntersecting),
-        { root, rootMargin: '120px 0px', threshold: 0.01 },
+        { root, rootMargin: '0px 0px -12% 0px', threshold: 0.01 },
       );
       observer.observe(section);
     });
@@ -740,7 +738,7 @@ export const OasisGallery: React.FC<OasisGalleryProps> = ({ isAdmin }) => {
 
   // 挂载时刻：「今日」与「最近照料」都按进园那一刻算，渲染期不再读时钟
   const [mountedAt] = useState(() => Date.now());
-  const dailyIndex = Math.floor(mountedAt / (1000 * 60 * 60 * 24));
+  const dailyIndex = Math.floor((mountedAt - new Date(mountedAt).getTimezoneOffset() * 60_000) / 86_400_000); // 按本地日子换，和唱机上「今天那首」是同一首
   // 🌾 今日共鸣优先带上节气语录：随季节流转，每日在节气与手写箴言之间轮换
   const quotePool = useMemo(() => [termNoteOfDay(), ...DAILY_QUOTES], []);
   const solarTermName = useMemo(() => currentSolarTerm().name, []);
@@ -1269,7 +1267,7 @@ export const OasisGallery: React.FC<OasisGalleryProps> = ({ isAdmin }) => {
       </AnimatePresence>
 
       {/* 🖼️ 右侧基础内容画廊区 */}
-      <div className="oasis-bottom-scroll-safe w-full lg:w-2/3 h-full overflow-y-auto no-scrollbar pt-14 md:pt-24 px-5 md:px-8 lg:px-16 relative z-10 flex flex-col">
+      <div className="oasis-bottom-scroll-safe w-full lg:w-2/3 h-full overflow-y-auto no-scrollbar pt-[5.25rem] md:pt-24 px-5 md:px-8 lg:px-16 relative z-10 flex flex-col">
         {/* min-h-full 兼顾短内容撑满与长内容自然扩展，避免 h-full 把底部 padding 架空。 */}
         <div className="w-full min-h-full flex flex-col">
               {/* 📱 移动端身份条：小屏没有左栏时，报头上方一行轻量署名，点击展开完整档案。
@@ -1292,7 +1290,7 @@ export const OasisGallery: React.FC<OasisGalleryProps> = ({ isAdmin }) => {
 
               <div className="mb-10">
                 {/* 🧭 目录线：居中类型筛选为主轴，两端安静收纳搜索 / 标签 / 管理动作，一条线承载全部控件 */}
-                <div className="relative border-y border-slate-200/70 dark:border-white/[0.07] py-3 px-2 xl:px-56 flex flex-col md:flex-row items-center justify-center gap-x-4 md:gap-x-6 gap-y-3 md:gap-y-2.5 md:flex-wrap transition-colors duration-[1500ms]">
+                <div className="relative border-y border-slate-200/70 dark:border-white/[0.07] py-3 px-2 xl:pl-10 xl:pr-52 flex flex-col md:flex-row items-center justify-center xl:justify-start gap-x-4 md:gap-x-6 xl:gap-x-5 gap-y-3 md:gap-y-2.5 md:flex-wrap transition-colors duration-[1500ms]">
                   {/* 分类：移动端单行横滚，避免换行拥挤；md+ 恢复居中换行原样。
                       oasis-hscroll-fade 补回 no-scrollbar 吃掉的「这里能滑」视觉线索 */}
                   <div ref={catScrollRef} className="oasis-hscroll-fade flex items-center gap-x-4 md:gap-x-6 w-full overflow-x-auto no-scrollbar md:w-auto md:contents">
@@ -1518,7 +1516,9 @@ export const OasisGallery: React.FC<OasisGalleryProps> = ({ isAdmin }) => {
                     </motion.section>
                   ))}
                 </AnimatePresence>
-                {filteredPosts.length === 0 && <div className="pt-20 text-center font-serif text-slate-400 dark:text-slate-600 italic">这里还没有落下的种子，去种下第一颗吧。</div>}
+                {filteredPosts.length === 0 && (settled
+                  ? <div className="pt-20 text-center font-serif text-slate-500 dark:text-slate-400">{rawPosts.length > 0 ? '没有找到这样的文章，换个词或分类看看。' : isAdmin ? '这里还没有落下的种子，去种下第一颗吧。' : '这里还没有文章。'}</div>
+                  : <div role="status" aria-label="正在取文章" className="grid grid-cols-1 xl:grid-cols-2 gap-8 pt-10">{[0, 1, 2, 3].map(i => <div key={i} className={`h-[330px] rounded-3xl border border-slate-900/[0.04] dark:border-white/[0.06] bg-white/60 dark:bg-white/[0.04] animate-pulse motion-reduce:animate-none ${i > 1 ? 'hidden xl:block' : ''}`} />)}</div>)}
               </div>
             <div className="oasis-bottom-spacer" aria-hidden />
             </div>
@@ -1808,8 +1808,7 @@ export const OasisGallery: React.FC<OasisGalleryProps> = ({ isAdmin }) => {
             {/* 📖 顶部情绪丝线 + 🪷 右下墨环进度（剩余分钟 / 回顶）：共用滚动弹簧 */}
             {/* key 按文章重挂：切到上一/下一篇时进度环与读完落锁一并归零 */}
             <ReaderExit onClose={() => setActivePost(null)} />
-            <ReaderProgress key={activePost.id} containerRef={readerRef} color={activePost.color} totalMinutes={readerMinutes}
-              onProgressChange={(progress) => { if (progress > 0.55) setCommentPromptReached(true); }} />
+            <ReaderProgress key={activePost.id} containerRef={readerRef} color={activePost.color} totalMinutes={readerMinutes} />
             {/* 📑 左侧文中目录（枯山水耙痕） */}
             <ReaderToc items={toc} color={activePost.color} containerRef={readerRef} />
             <div className="min-h-screen w-full flex flex-col items-center">
@@ -1928,9 +1927,9 @@ export const OasisGallery: React.FC<OasisGalleryProps> = ({ isAdmin }) => {
               </div>
             </div>
 
-            {/* 底部悬浮输入激活胶囊 */}
+            {/* 留言条：读到「落叶」那一段才浮上来，不挡还没读完的正文和落款 */}
             <AnimatePresence>
-            {(commentPromptReached || commentInView || isResFocused) && <motion.div
+            {(commentInView || isResFocused) && <motion.div
               className="fixed bottom-[max(1.5rem,env(safe-area-inset-bottom))] md:bottom-10 left-1/2 -translate-x-1/2 w-[92vw] max-w-2xl z-[150]"
               initial={{ y: 50, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 50, opacity: 0 }}
               transition={{ duration: 0.5, type: "spring", stiffness: 200, damping: 25 }}

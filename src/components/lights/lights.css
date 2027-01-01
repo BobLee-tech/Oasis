@@ -47,6 +47,8 @@
 .oasis-lights .lt-head p { font: 400 16px/1.9 var(--f-song); color: var(--ink-2); letter-spacing: .06em; }
 .oasis-lights .lt-head p small { display: block; margin-top: 4px; font: 400 13px/1.7 var(--f-kai); color: var(--ink-3); }
 .oasis-lights .lt-head kbd { font: 500 11px/1 var(--f-lat); padding: 2px 5px; border: 1px solid var(--rule); border-radius: 2px; color: var(--ink-2); }
+/* 夜里烛光正从字底下过：字要亮一档，再垫一层暗，落在亮处也读得清 */
+.dark .oasis-lights .lt-head { --ink-2: #E6DCC8; --ink-3: #C4B9A2; --rule: rgba(233, 226, 210, .34); text-shadow: 0 0 2px rgba(14, 8, 3, .9), 0 0 12px rgba(14, 8, 3, .85), 0 0 26px rgba(14, 8, 3, .6); }
 /* 进场：题与题记先到，正文逐字显现（与信落桌同时） */
 .oasis-lights .lt-rise { animation: lt-rise 1s var(--e-out) both; animation-delay: calc(var(--d, 0) * 100ms); }
 .oasis-lights .lt-ch { display: inline-block; animation: lt-ch .8s ease-out both; animation-delay: calc(250ms + var(--i) * 12ms); }

@@ -8,7 +8,7 @@ import type { AppView } from '../types/auth';
 import type { BlogPost } from '../hooks/useGarden';
 import { usePlayer } from '../hooks/useSoundscape';
 import { useCoarsePointer } from '../hooks/useCoarsePointer';
-import { PLACE_NAME, type Place } from '../lib/places';
+import { PLACE_NAME, WINDOW_NAME, type Place } from '../lib/places';
 import { currentSolarTerm, daysIntoTerm } from '../lib/solarTerms';
 import { PROJECTS } from '../data/projects';
 import { FRIENDS } from '../data/friends';
@@ -135,7 +135,7 @@ export const OasisYuantu = ({ from, scene, posts, isDark, onEnter, onBack }: Oas
     }
   };
   const focus = sceneById(focusId);
-  const backLabel = isPlace(from) ? `回到${PLACE_NAME[from]}` : '回到入口';
+  const backLabel = isPlace(from) ? `回到${PLACE_NAME[from]}` : `回到${WINDOW_NAME}`;
 
   return (
     <div

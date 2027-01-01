@@ -8,24 +8,36 @@
     <meta name="theme-color" content="#0A0F1D" media="(prefers-color-scheme: dark)" />
 
     <title>Oasis · Bob Lee 的小站</title>
-    <meta name="description" content="Oasis —— 一处温柔疗愈、带着禅意的数字花园。记录学习、成长与微小的美好，愿你在这里的每一次停留都被温柔以待。" />
+    <meta name="description" content="Bob Lee 的小站。坐到火车窗边，翻翻书，听一首歌。文章、音乐、作品和朋友的来信，都在这张桌上。" />
     <meta name="author" content="Bob Lee" />
 
     <!-- Open Graph -->
     <meta property="og:type" content="website" />
     <meta property="og:title" content="Oasis · Bob Lee 的小站" />
-    <meta property="og:description" content="一处温柔疗愈、带着禅意的数字花园。记录学习、成长与微小的美好。" />
-    <meta property="og:image" content="/miku.jpg" />
+    <meta property="og:description" content="坐到火车窗边，翻翻书，听一首歌。文章、音乐、作品和朋友的来信，都在这张桌上。" />
+    <meta property="og:url" content="https://www.boblee.dev/" />
+    <meta property="og:image" content="https://www.boblee.dev/window/share.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="火车窗边，蓝头发的女孩托着腮看窗外，桌上有书、信和一台唱机" />
     <meta property="og:locale" content="zh_CN" />
 
     <!-- Twitter Card -->
-    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Oasis · Bob Lee 的小站" />
-    <meta name="twitter:description" content="一处温柔疗愈、带着禅意的数字花园。" />
-    <meta name="twitter:image" content="/miku.jpg" />
+    <meta name="twitter:description" content="坐到火车窗边，翻翻书，听一首歌。文章、音乐、作品和朋友的来信，都在这张桌上。" />
+    <meta name="twitter:image" content="https://www.boblee.dev/window/share.jpg" />
 
     <!-- 文章从这里来：先把线接上 -->
     <link rel="preconnect" href="%VITE_SUPABASE_URL%" crossorigin />
+    <!-- 不等脚本，先把文章要来（useGarden.ts 的 firstPosts 接着用）。登录着的人要带自己的身份问，不走这里 -->
+    <script>
+      try {
+        var u = '%VITE_SUPABASE_URL%', k = '%VITE_SUPABASE_ANON_KEY%';
+        if (/^https:/.test(u) && !Object.keys(localStorage).some(function (n) { return /^sb-.*-auth-token/.test(n); }))
+          window.oasisPosts = fetch(u + '/rest/v1/garden_posts?select=*', { headers: { apikey: k, authorization: 'Bearer ' + k } }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
+      } catch (e) { /* 照常等脚本去问 */ }
+    </script>
 
     <!-- 首页「窗边」的等待画面：不等脚本，一打开就坐在车厢里。
          黑里台灯拧亮，车厢跟着显出来；洞壁的灯一盏盏掠过，每盏照见一回整节车厢；她隔一阵眨一下眼；
@@ -63,6 +75,8 @@
           show: function () { if (el.dataset.on !== undefined && el.dataset.out === undefined) return; clearTimeout(late);
             var r = innerWidth / innerHeight, name = PICS.reduce(function (a, b) { return Math.abs(Math.log(b[1] / r)) < Math.abs(Math.log(a[1] / r)) ? b : a; })[0];
             delete el.dataset.out; el.dataset.on = '';
+            /* 手机状态栏先跟着车厢暗下来 */ document.querySelectorAll('meta[name="theme-color"]').forEach(function (m) { m.content = '#17100b'; });
+            /* 从别处走过来才淡入，一打开就是窗边时不用 */ if (document.readyState !== 'loading' && el.animate) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 600, easing: 'ease' });
             put('wait', name, true, function () { requestAnimationFrame(function () { el.dataset.pic = ''; });
               /* 灯先亮着；另外两张都到了，窗外才动起来 */ var left = 2, ok = function () { left -= 1; if (!left) el.dataset.live = ''; };
               put('pass', name, false, ok); put('blink', name, false, ok); }); },

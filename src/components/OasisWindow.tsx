@@ -34,6 +34,8 @@ const link = 'min-h-11 px-4 font-serif text-[15px] tracking-[0.12em] text-[#fff6
 export const OasisWindow = ({ onGo, onFail }: OasisWindowProps) => {
   const [open, setOpen] = useState(false);
   const reduce = !!useReducedMotion();
+  // 一打开就是窗边：等待画面已经亮着，不再淡入；从别处走回来才浮起来
+  const [cold] = useState(() => !seated && document.getElementById('wait')?.dataset.on !== undefined);
   const ready = useCallback(() => { seated = true; wait()?.done(); }, []);
   useEffect(() => { if (!seated) wait()?.show(); return () => wait()?.hide(); }, []);
   const toggle = useCallback(() => setOpen((v) => !v), []);
@@ -48,8 +50,10 @@ export const OasisWindow = ({ onGo, onFail }: OasisWindowProps) => {
 
   return (
     <motion.div
-      className="absolute inset-0"
-      initial={{ opacity: seated ? 0 : 1 }} animate={{ opacity: 1, transition: { duration: 0.6 } }} exit={{ opacity: 0, transition: { duration: 0.45 } }}
+      className="absolute inset-0 z-10 isolate"
+      initial={{ opacity: cold ? 1 : 0 }} animate={{ opacity: 1, transition: { duration: reduce ? 0.2 : 0.7, ease: [0.4, 0, 0.3, 1] } }}
+      /* 化开之前先停一拍，底下那一处趁这时备好；去处直接从窗边里显出来，中间没有空白 */
+      exit={{ opacity: 0, pointerEvents: 'none', transition: reduce ? { duration: 0.2 } : { duration: 0.75, delay: 0.3, ease: [0.4, 0, 0.3, 1] } }}
     >
       <Guard onFail={onFail}>
         <Suspense fallback={<div className="absolute inset-0 bg-[#0d0906]" aria-hidden />}>
@@ -69,7 +73,8 @@ export const OasisWindow = ({ onGo, onFail }: OasisWindowProps) => {
               <button type="button" className={link} onClick={() => onGo('yuantu')}>展卷看园</button>
               <button type="button" className={link} onClick={() => { setOpen(false); openPalette(); }}>寻找</button>
             </div>
-            <OasisDock currentView="welcome" onViewChange={onGo} />
+            {/* 车厢里总是暗底，用夜里那一套颜色才看得清 */}
+            <div className="dark"><OasisDock currentView="welcome" onViewChange={onGo} /></div>
             <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer" className="px-3 py-1 font-serif text-xs text-[#fff6e4]/80 hover:text-[#fff6e4] rounded outline-none focus-visible:ring-2 focus-visible:ring-[#39C5BB]">窗外的天气来自 Open-Meteo</a>
           </motion.div>
         )}

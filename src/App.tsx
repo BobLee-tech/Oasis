@@ -5,10 +5,11 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { layerVariants, reducedLayerVariants, BLOOM_EASE, type RippleOrigin } from './lib/transitions';
 import { useAuth } from './hooks/useAuth';
 import { useGarden, filterVisible } from './hooks/useGarden';
-import { playBGM, getPlayerSnapshot, switchTrack, PLAYLIST } from './hooks/useSoundscape';
+import { playTrack, getPlayerSnapshot, switchTrack, PLAYLIST } from './hooks/useSoundscape';
 import { useHashRoute, parseHash } from './lib/route';
 import { useAutoTheme } from './hooks/useAutoTheme';
 import { isLateNight } from './lib/timeContext';
+import { openWithMusic } from './lib/opening';
 import { termTint } from './lib/solarTerms';
 import { NIGHT_REMINDERS, MIKU_WHISPERS } from './data/quotes';
 
@@ -159,14 +160,15 @@ const Clock = () => {
 };
 
 const OasisHUD = ({ showClock, onClockTap }: { showClock: boolean; onClockTap?: () => void }) => (
-  <div className="pointer-events-none absolute inset-5 md:inset-8 z-40 flex flex-col justify-between opacity-30 mix-blend-difference text-slate-400">
+  <div className="pointer-events-none absolute inset-5 md:inset-8 z-40 flex flex-col justify-between mix-blend-difference text-slate-400">
     <div className="flex justify-between items-start">
-      <span className="font-mono text-xs leading-none">+</span>
-      <div className="flex flex-col items-end gap-3">
-        <span className="font-mono text-xs leading-none">+</span>
+      <span className="font-mono text-xs leading-none opacity-30 max-md:invisible">+</span>
+      {/* 手机上时钟和左上那排按钮同一行，不落到页头的字上 */}
+      <div className="flex flex-col items-end gap-3 max-md:pt-3">
+        <span className="font-mono text-xs leading-none opacity-30 max-md:hidden">+</span>
         <AnimatePresence>
           {showClock && (
-            <motion.div onClick={onClockTap} initial={{ opacity: 0, x: 10 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 2 }} className="font-mono text-[10px] tracking-[0.3em] whitespace-nowrap pointer-events-auto select-none">
+            <motion.div onClick={onClockTap} initial={{ opacity: 0, x: 10 }} animate={{ opacity: .75, x: 0 }} transition={{ duration: 2 }} className="font-mono text-[10px] tracking-[0.3em] whitespace-nowrap pointer-events-auto select-none">
               <Clock />
             </motion.div>
           )}
@@ -174,7 +176,7 @@ const OasisHUD = ({ showClock, onClockTap }: { showClock: boolean; onClockTap?: 
       </div>
     </div>
     <div className="flex justify-between items-end">
-      <span className="font-mono text-xs leading-none">+</span><span className="font-mono text-xs leading-none">+</span>
+      <span className="font-mono text-xs leading-none opacity-30">+</span><span className="font-mono text-xs leading-none opacity-30">+</span>
     </div>
   </div>
 );
@@ -280,7 +282,6 @@ function App() {
   const [simulateGuest, setSimulateGuest] = useState(false);
   const effectiveIsAdmin = isAdmin && !simulateGuest;
   
-  const hasTriggeredBGM = useRef(false);
   // 🌗 日夜：默认 AUTO 跟随时间流转，也可手动锁定
   const { mode: themeMode, isDark: isDarkMode, cycleMode } = useAutoTheme();
 
@@ -297,6 +298,9 @@ function App() {
   // 🚃 窗边起不来（没有 WebGL2、断网）就落回原来的入口页
   const [windowOk, setWindowOk] = useState(hasWebGL2);
   const atWindow = appView === 'welcome' && windowOk;
+  // 刚从窗边出来：新的一处在窗边底下先到位，不另外淡入
+  const [fromWindow, setFromWindow] = useState(atWindow);
+  if (atWindow && !fromWindow) setFromWindow(true);
   const handleWindowFail = useCallback(() => setWindowOk(false), []);
 
   // 🌫️ 转场闸门：场所交接期间给根节点打标记，让超大模糊层与混合层暂时退场。
@@ -350,6 +354,12 @@ function App() {
     else document.documentElement.classList.remove('dark');
   }, [isDarkMode]);
 
+  // 📱 手机状态栏的颜色跟着眼前的画面：车厢是深木色，别处跟昼夜（手动锁定昼夜时也对）
+  useEffect(() => {
+    const c = atWindow ? '#17100b' : isDarkMode ? '#0A0F1D' : '#FAF8F3';
+    document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute('content', c));
+  }, [atWindow, isDarkMode]);
+
   // 🚪 默认即访客：入场节奏自己掌控，不再挂在鉴权结果上——
   //   受限/内嵌浏览器里 supabase 依赖的 navigator.locks 偶尔会卡死，鉴权慢一点只该让
   //   「站主功能」（isAdmin 相关的编辑按钮/草稿）晚一拍到位，绝不该让访客永远卡在黑屏。
@@ -383,14 +393,10 @@ function App() {
   };
 
   useEffect(() => {
-    // 🚃 坐过窗边的人自己管唱机：放着就接着放，停着也不替人放
-    if (atWindow) { hasTriggeredBGM.current = true; return; }
-    if (appView !== 'welcome' && terminalStatus === 'granted' && !hasTriggeredBGM.current) {
-      hasTriggeredBGM.current = true;
-      // 🌙 深夜到访：陪你把声音也一并压低，呼应 NightWhisper 的关怀感
-      playBGM(isLateNight() ? 0.22 : 0.4, 2500);
-    }
-  }, [appView, atWindow, terminalStatus]);
+    // 🎵 打开就有音乐。窗边由唱机自己落针（Seat.tsx），别处在这里放
+    if (atWindow || terminalStatus !== 'granted') return;
+    return openWithMusic(() => playTrack(getPlayerSnapshot().track), { hold: 3000 });
+  }, [atWindow, terminalStatus]);
 
   const handleTerminalSuccess = () => {
     setShowTerminal(false); setBgPhase('blooming');
@@ -485,14 +491,15 @@ function App() {
       <OasisBackground phase={bgPhase} isDark={isDarkMode} covered={atWindow || appView === 'lights' || appView === 'yuantu'} />
       {terminalStatus === 'granted' && !atWindow && <NightWhisper />}
       <div className="relative w-full h-full flex items-center justify-center z-10">
-        <AnimatePresence mode="wait">
+        {/* 窗边叠在别处上面：走时窗边化开、回来时浮起，底下那一处始终在，不先退空再进来 */}
+        <AnimatePresence>
           {terminalStatus === 'checking' && <motion.div key="checking" className="absolute inset-0 bg-[#050505] z-50" exit={{ opacity: 0, transition: { duration: 1 } }} />}
           {terminalStatus === 'granted' && bgPhase === 'zen' && atWindow && <OasisWindow key="window" onGo={handleViewChange} onFail={handleWindowFail} />}
           {terminalStatus === 'granted' && bgPhase === 'zen' && appView === 'welcome' && !windowOk && (
             <OasisGarden key="garden" visitorName={effectiveIsAdmin ? "Bob Lee" : (getVisitorAlias() ?? "Visitor")} isReturningUser={effectiveIsAdmin || getVisitorAlias() !== null} onEnterGarden={() => handleViewChange('garden')} onOpenScroll={() => handleViewChange('yuantu')} />
           )}
           {terminalStatus === 'granted' && bgPhase === 'zen' && appView !== 'welcome' && (
-            <motion.div key="oasis-arena" className="w-full h-full flex items-center justify-center" initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { duration: 0.9, ease: [0.32, 0.72, 0, 1] } }} exit={{ opacity: 0, transition: { duration: 0.45, ease: [0.4, 0, 0.9, 0.2] } }}>
+            <motion.div key="oasis-arena" className="absolute inset-0 isolate flex items-center justify-center" initial={{ opacity: fromWindow ? 1 : 0 }} animate={{ opacity: 1, transition: { duration: 0.9, ease: [0.32, 0.72, 0, 1] } }} exit={{ opacity: windowOk ? 0.99 : 0 /* 垫在窗边底下，等它浮满；写 1 会当场撤掉 */, transition: { duration: windowOk ? 0.7 : 0.45, ease: [0.4, 0, 0.9, 0.2] } }}>
               {/* 🌫️ 交叉溶解：新旧界面同时在场、同步淡入淡出，无空档不闪白 */}
               {(() => {
                 const reduce = !!prefersReducedMotion || coarse;

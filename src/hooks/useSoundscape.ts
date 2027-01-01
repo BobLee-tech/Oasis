@@ -202,7 +202,9 @@ const getNextShuffleIndex = (currentIndex: number) => {
 };
 
 const getDailyTrack = () => {
-  const daysSinceEpoch = Math.floor(Date.now() / (1000 * 60 * 60 * 24));
+  const now = new Date();
+  // 按客人自己的日子算：跨了零点才换，不在上午某个钟点忽然换掉
+  const daysSinceEpoch = Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86_400_000);
   return PLAYLIST[daysSinceEpoch % PLAYLIST.length];
 };
 let globalCurrentTrack = getDailyTrack(); // 用回每日一首
@@ -483,7 +485,37 @@ export const getPlaybackTime = () => (switching ? 0 : globalAudio.currentTime ||
 
 globalAudio.loop = (globalPlayMode as string) === 'loop';
 
-globalAudio.addEventListener('play', () => { globalIsPlaying = true; notifyListeners(); });
+/** 客人自己停掉过音乐：记在本机，下次打开不再替人放；自己又放起来就不算了 */
+const QUIET_KEY = 'oasis_quiet';
+const setQuiet = (on: boolean) => {
+  try { if (on) localStorage.setItem(QUIET_KEY, '1'); else localStorage.removeItem(QUIET_KEY); } catch { /* 记不住也不要紧 */ }
+};
+export const isQuiet = () => { try { return localStorage.getItem(QUIET_KEY) === '1'; } catch { return false; } };
+
+/** 试一声（音量为零，随即停住）：浏览器许不许出声。在手势里叫一次，之后不在手势里也能放 */
+let priming = 0;
+export const primeAudio = async (inGesture = false) => {
+  if (globalIsPlaying) return true;
+  if (globalAudio.getAttribute('data-track-id') !== globalCurrentTrack.id) loadSource(globalCurrentTrack);
+  if (inGesture) ensureAnalyser();
+  priming += 1;
+  setAudioVolume(0);
+  try {
+    await globalAudio.play();
+    if (!globalIsPlaying) globalAudio.pause();
+    return true;
+  } catch {
+    return false;
+  } finally {
+    priming -= 1;
+  }
+};
+
+/** 下一次放歌慢慢浮起来 */
+let nextFade: number | null = null;
+export const easeIn = (volume: number, ms: number) => { globalVolume = volume; nextFade = ms; notifyListeners(); };
+
+globalAudio.addEventListener('play', () => { if (priming) return; globalIsPlaying = true; notifyListeners(); });
 globalAudio.addEventListener('pause', () => {
   // 换源会让媒体元素先触发一次 pause；那不是用户的意图，不改界面。
   if (switching) return;
@@ -554,33 +586,8 @@ globalAudio.addEventListener('loadedmetadata', () => {
   notifyListeners();
 });
 
-// 🎵 入场 BGM：只依赖模块级全局状态，独立导出。
-export const playBGM = (targetVolume = 0.4, fadeDuration = 2500) => {
-  if (globalAudio.getAttribute('data-track-id') !== globalCurrentTrack.id) {
-    loadSource(globalCurrentTrack);
-  }
-
-  cancelFade();
-  setAudioVolume(0);
-  // 同步全局音量，让 UI 滑轨与实际淡入目标一致
-  globalVolume = targetVolume;
-  notifyListeners();
-
-  globalAudio.play().then(() => {
-    ensureAnalyser();
-    const startTime = performance.now();
-    const fadeIn = (currentTime: number) => {
-      const elapsed = currentTime - startTime;
-      const progress = Math.min(elapsed / fadeDuration, 1);
-      const ease = 1 - Math.pow(1 - progress, 3);
-      setAudioVolume(targetVolume * ease);
-      if (progress < 1) {
-        currentFade = requestAnimationFrame(fadeIn);
-      }
-    };
-    currentFade = requestAnimationFrame(fadeIn);
-  }).catch(e => console.warn("> Autoplay intercepted", e));
-};
+/** 演示页用的入场乐：慢慢浮起来。正式站走 lib/opening.ts */
+export const playBGM = (volume = 0.4, ms = 2500) => { easeIn(volume, ms); playTrack(globalCurrentTrack); };
 
 // ——— 命令：模块级稳定函数，组件直接 import，不需要订阅状态 ———
 
@@ -609,6 +616,7 @@ export const playTrack = (t: Track) => {
   cancelFade();
   cancelPending();
   globalIsPlaying = true;
+  setQuiet(false);
 
   if (globalAudio.getAttribute('data-track-id') !== t.id) {
     showTrack(t);
@@ -618,12 +626,14 @@ export const playTrack = (t: Track) => {
   }
 
   setAudioVolume(0);
-  startPlayback(900, 'Play error (Path mismatch or Codec):'); // 🌅 落针淡入
+  startPlayback(nextFade ?? 900, 'Play error (Path mismatch or Codec):'); // 🌅 落针淡入
+  nextFade = null;
 };
 
 export const pauseTrack = () => {
   // 界面当帧就显示「已暂停」；抬针淡出后再真正暂停，避免突兀的咔哒断音
   globalIsPlaying = false;
+  setQuiet(true);
   notifyListeners();
   if (switching) {
     // 换曲的淡出还没结束就暂停：直接换好源停住，下次播放从新曲开头开始。

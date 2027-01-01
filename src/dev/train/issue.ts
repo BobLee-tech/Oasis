@@ -2,6 +2,7 @@
 import { PAPER, PY, rule, SMALL, stock, vert, type G, type Stop } from './press';
 import { brush } from './brush';
 import { plates } from './plates';
+import { lunarLine } from './almanac';
 import type { Piece } from './pieces';
 
 export { FULL, PX, PY, sheet, type Stop } from './press';
@@ -15,8 +16,8 @@ export const NAME = '有风来信', ASK = '';
 /** 出处印在哪儿：点得到的那一块 [x0, y0, x1, y1]（整张的坐标） */ export let SRC = [0, 0, 0, 0];
 
 const CN = '〇一二三四五六七八九', num = (n: number) => (n < 10 ? CN[n] : `${n < 20 ? '' : CN[Math.floor(n / 10)]}十${n % 10 ? CN[n % 10] : ''}`);
-/** 今天，按悉尼的日子算 */ const today = (at = new Date()) => { const f = (loc: string, o: Intl.DateTimeFormatOptions) => Object.fromEntries(new Intl.DateTimeFormat(loc, { timeZone: 'Australia/Sydney', ...o }).formatToParts(at).map((x) => [x.type, x.value])) as Record<string, string>, d = f('en-US', { year: 'numeric', month: 'numeric', day: 'numeric' }), l = f('zh-CN-u-ca-chinese', { month: 'long', day: 'numeric' }), k = +l.day, w = new Intl.DateTimeFormat('zh-CN', { timeZone: 'Australia/Sydney', weekday: 'long' }).format(at);
-  return [`${[...d.year].map((c) => CN[+c]).join('')}年${num(+d.month)}月${num(+d.day)}日\u3000${w}`, k ? `农历${l.month}${k <= 10 ? '初' + (k === 10 ? '十' : CN[k]) : k > 20 && k < 30 ? '廿' + CN[k - 20] : num(k)}` : '']; };
+/** 今天，按悉尼的日子算 */ const today = (at = new Date()) => { const f = (loc: string, o: Intl.DateTimeFormatOptions) => Object.fromEntries(new Intl.DateTimeFormat(loc, { timeZone: 'Australia/Sydney', ...o }).formatToParts(at).map((x) => [x.type, x.value])) as Record<string, string>, d = f('en-US', { year: 'numeric', month: 'numeric', day: 'numeric' }), w = new Intl.DateTimeFormat('zh-CN', { timeZone: 'Australia/Sydney', weekday: 'long' }).format(at);
+  return [`${[...d.year].map((c) => CN[+c]).join('')}年${num(+d.month)}月${num(+d.day)}日\u3000${w}`, lunarLine(at)]; };
 
 /** 把一篇排到纸上 */
 export const front = (g: G, p: Piece, im: HTMLImageElement | null) => { g.globalAlpha = 1; stock(g, 11); const day = today(), e = plates[p.plate](g, p, im);
