@@ -119,3 +119,10 @@ Bob 要「有层次感和变化感，而不是卡片图层以及重复」。
   - `places.ts`：水边多了礁石、岬角、灌木；岸石有层理、裂缝和水线；水上有帆船和渔船（`build` 的 `kind == 3`，`terra.ts` 的 `SHIP`，花火和大雾时没有）；房子四角都踩着地才盖。远山露岩壁在 `terra.ts` 的 groundF。
   - 量过（1440×860，两倍屏）：悉尼、夏海 60，雪国 52 到 57（改前 40 到 52），芒野厚涂 50 到 55，花火最密处 60。
   - 退回：`output/outside-v13/src/` 的 `land / looks / pane / places / terra / ways` 拷回本目录；`docs/outside/v8/` 留着不碍事。
+- **光影、建模、质感**（2027-01-01，Bob 嫌飞鸟和灯穿在一起，要窗外再打磨）。备份 `output/outside-v14/src/`，前后对比图在同一目录。
+  - 投影 `shadow.ts`：从太阳那边记一张高度图，铺在地上跟着地走，车走出十来米或过一秒才重画；树、房、坡都投影。
+  - 鸟、路灯、电杆在 `alive.ts`，立在真的位置上，会被岛、树、房子挡住，倒影里也对得上。
+  - 坡面的草（`places.ts`）扭曲量要小（`t0 * .14`、`t * .22`），大了就成大理石的漩涡；远山岩面的颗粒和裂隙在 `terra.ts` 的 groundF；树根、灌木底由 plantF 按米算出一圈草尖收住。
+  - 洞口石墙（`tunnel.ts` 的 stone）竖缝要和横缝一样深，不然跑起来只剩横线，像木屋顶；洞口的山（`portal.ts` 的 hill）从 24 米起往下收，再往后留高就会单独立着一座光土包。它同时是路堑，改完要验 `tn.covered` 时整扇窗还挡得住。
+  - 试看 `src/dev/vista/bench.html?old=1` 读本目录，不带参数读草稿；`window.cost()` 量每帧毫秒，机器忙时比帧率可靠。没有换素材。
+  - 退回：`output/outside-v14/src/` 的 `land / places / portal / terra / tunnel` 拷回，删掉 `alive.ts`、`shadow.ts`。
