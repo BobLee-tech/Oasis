@@ -6,7 +6,7 @@
 //   路过：隔很久才有一样东西经过（mark）——湖里的鸟居、灯船、云上的山尖。
 // 0 水（land.ts：海、水田、月、花火） 1 夏野 2 芒野 3 花道 4 林间 5 夜城 6 云上 7 海底 8 雪国（也走 land.ts 的水）
 import * as T from 'three';
-import { strips } from '../swift/load';
+import { seated, strips } from '../swift/load';
 import { glow, paint, warm } from './fire';
 import { look, paintOver, ready, type LookName } from './looks';
 import { has, kindOf, prepare, terra } from './terra';
@@ -150,7 +150,8 @@ const slots: Record<Slot, { value: T.Texture }> = { uP0: slot(), uL0: slot(), uP
 const base = { uYa: slot(), uYaL: slot(), uSheet: slot(), uCl: slot(), uGr: slot(), uGrL: slot() }; let kind = 0;
 const airy = () => { base.uYa.value = got('yama'); base.uYaL.value = got('yama_l'); base.uSheet.value = got('sheet'); base.uGr.value = got('grove'); base.uGrL.value = got('grove_l'); base.uCl.value = got(kind ? 'cloudsB' : 'cloudsA'); kindOf(kind); };
 /** 开门就要的：山、天，和悉尼那一程 */
-export const fetchBase = () => Promise.all(BASE.map((n) => load(n, n === 'sheet' || n.startsWith('clouds')))).then(airy);
+export const fetchBase = () => Promise.all([...BASE.filter((n) => !n.startsWith('clouds')), kind ? 'cloudsB' : 'cloudsA'].map((n) => load(n, n === 'sheet' || n.startsWith('clouds')))).then(airy);
+/** 另一幅云：坐定了再取，天转过去时才用得着 */ const otherSky = () => { const n = kind ? 'cloudsB' : 'cloudsA'; if (!had.has(n)) void load(n, true).then(airy); }; void seated.then(() => setTimeout(() => void Promise.all(['cloudsA', 'cloudsB'].map((n) => load(n, true))).then(airy), 2500));
 // 每一程各编一份着色器：合在一份里，显卡要按最重的那一程留地方，看海也跟着慢三倍。换场时换的是 SCENE 这个宏，早在后台编好了
 const sceneOf = (w: number) => (w === 8 ? 0 : w === 2 ? 1 : w), made = new Map<number, Promise<unknown>>(); let own: { m: T.ShaderMaterial; r: T.WebGLRenderer; rt: T.WebGLRenderTarget } | null = null;
 /** 画风景的那块材质交给这里管（world.ts 建好它就叫一声） */
@@ -174,7 +175,7 @@ let now = 0, turn = 0; const all = () => !!(globalThis as { KEEP?: boolean }).KE
 const hang = (at = false) => { const me = ++turn, list = [...NEED[now]]; for (const s of Object.values(slots)) s.value = none; if (at || all()) { for (const [s, n] of list) slots[s].value = got(n); return; }
   const one = () => { if (me !== turn) return; const x = list.shift(); if (x) { slots[x[0]].value = got(x[1]); requestAnimationFrame(one); return; } const keep = new Set([...BASE, ...NEED[now].map(([, n]) => n)]); for (const [n, h] of had) if (h.t && !keep.has(n)) { h.t.dispose(); (h.t.image as ImageBitmap).close(); had.delete(n); } }; one(); };
 export const wayUniforms = { ...slots, uTer: slot(), uMir: slot(), uHill: slot(), ...base, uSky: { value: new T.Vector4(.9, .3, 0, 0) }, uTone: { value: new T.Vector4(1, 1, 1, 1) }, uPk: { value: 0 }, uSeed: { value: 0 },
-  /** 看哪一幅积云 */ uKind: { get value() { return kind; }, set value(k: number) { if (k !== kind) { kind = k; airy(); } } },
+  /** 看哪一幅积云 */ uKind: { get value() { return kind; }, set value(k: number) { if (k !== kind) { kind = k; if (had.size) otherSky(); airy(); } } },
   /** 写它就等于换场：画片跟着换上 */ uWay: { get value() { return now; }, set value(w: number) { if (w !== now) { now = w; fresh = 84; if (own && own.m.defines.SCENE !== sceneOf(w)) { own.m.defines.SCENE = sceneOf(w); own.m.needsUpdate = true; } hang(); } } } };
 /** 走这一程要的画片：头一次用到才下载 */
 export const fetchWay = (w: number, pen: LookName = 'clear'): Promise<unknown> => Promise.all([build(w), own ? ready(own.r, pen) : null, ...NEED[w].map(([, n]) => load(n))]).then(() => { if (w === now && NEED[w].some(([s, n]) => slots[s].value !== got(n))) hang(true); });

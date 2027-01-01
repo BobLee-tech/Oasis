@@ -1,4 +1,5 @@
 // 唱片箱：一张封套就是一张专辑，背面就是曲目表。封面自己画，不用原版。
+import { aboard, inTurn } from '../swift/load';
 import * as T from 'three';
 import { loose } from './cabin';
 import { TOP, seg, canvas, texOf } from './things';
@@ -35,7 +36,7 @@ const S = 1024, OB = 156, front = (a: Album, k: number) => {
     /* 侧标：另裁的一条纸，裹在封套左边。摊开一排时每张都露着它，专辑名从上往下念 */ g.fillStyle = L.bg; g.fillRect(0, 0, OB, S); const sh = g.createLinearGradient(OB, 0, OB + 20, 0); sh.addColorStop(0, 'rgba(24,16,10,.42)'); sh.addColorStop(.3, 'rgba(24,16,10,.14)'); sh.addColorStop(1, 'rgba(24,16,10,0)'); g.fillStyle = sh; g.fillRect(OB, 0, 20, S); g.fillStyle = 'rgba(255,252,244,.35)'; g.fillRect(OB - 2, 0, 2, S);
     const name = L.s ?? a.title, x = OB / 2 + 6; let z = 78; while (z > 34 && tate(g, name, x, 0, z, .08, false) > 640) z -= 1; g.fillStyle = L.fg; tate(g, name, x, 52, z); g.globalAlpha = .82; const az = 36, ah = tate(g, a.artist, x, 0, az, .08, false); tate(g, a.artist, x, 926 - ah, az); g.globalAlpha = .7; if (a.year) line(g, `${a.year}`, x, 984, 34, { align: .5, ls: .03 }); g.globalAlpha = 1;
     /* 纸：纤维与颗粒；唱片在里头压出的一圈；磨白的边角 */ for (let i = 0; i < 11000; i += 1) { g.fillStyle = `rgba(${r() < .55 ? '255,252,242' : '40,28,20'},${r() * .070})`; g.fillRect(r() * S, r() * S, 1 + r() * 2.6, 1 + r() * 1.3); } for (const [q, w, o] of [[474, 12, 'rgba(255,250,238,.075)'], [481, 4, 'rgba(30,20,14,.07)'], [466, 3, 'rgba(30,20,14,.04)']] as [number, number, string][]) { g.strokeStyle = o; g.lineWidth = w; g.beginPath(); g.arc(512, 512, q, 0, 7); g.stroke(); } for (let i = 0; i < 260; i += 1) { const side = Math.floor(r() * 4), q = r() ** .6 * (r() < .5 ? 1 : -1) * .5 + .5, d = r() ** 2 * 7, w = 3 + r() * 22, X = side < 2 ? q * S : side === 2 ? d : S - d - 2, Y = side === 0 ? d : side === 1 ? S - d - 2 : q * S; g.fillStyle = `rgba(250,243,228,${.10 + r() * .34})`; g.fillRect(X, Y, side < 2 ? w : 1.6, side < 2 ? 1.6 : w); } t.needsUpdate = true; };
-  draw(null); void load(L.im).then(draw).catch(() => {}); return t;
+  draw(null); void aboard.then(() => load(L.im)).then((im) => inTurn(() => draw(im))).catch(() => {}); return t;
 };
 /* 选碟：所有封套整张摊开，各有各的格子，手怎么动它们都不挪位置。点一张，那张自己飞到右边、翻过身来，背面印着曲目；
  * 再点别的，它翻回去归原位，换那张来。点歌名才放。看错了再点一下就是，没有哪一步会把人带走。 */

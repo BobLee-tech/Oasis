@@ -1,4 +1,5 @@
 // 书里的配图：把画（文章自己的插图，或克利夫兰美术馆 CC0 的琳派画谱小景）晕进纸里——边沿像水彩一层层洇开，画上的旧纸色先洗掉。
+import { inTurn } from '../swift/load';
 const rnd = (s: number) => () => { s = (s * 16807 + 11) % 2147483647; return s / 2147483647; };
 type Im = CanvasImageSource & { width: number; height: number };
 const cv = (w: number, h: number) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; };
@@ -15,4 +16,4 @@ export const mount = (im: Im, w: number, seed: number) => { const h = w * im.hei
 const SMALL: [string, [number, number, number, number]][] = [['rimpa/kame', [.30, .10, .68, .88]], ['rimpa/aoi', [.0, .0, .58, .98]], ['rimpa/asagao', [.10, .0, .56, .74]], ['rimpa/ume', [.60, .28, .40, .66]], ['rimpa/asagao', [.56, .18, .44, .80]], ['rimpa/kame', [0, .02, .44, .36]]];
 export interface Paints { small: { c: HTMLCanvasElement; w: number; h: number }[] }
 export const load = (u: string) => new Promise<HTMLImageElement>((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = `/garden/${u}.webp`; });
-export const paints = async (): Promise<Paints> => { const out: Paints = { small: [] }; try { const im = await Promise.all(SMALL.map(([u]) => load(u))); SMALL.forEach(([, [x, y, w, h]], i) => { const a = im[i], sw = w * a.width, sh = h * a.height, k = Math.min(410 / sw, 370 / sh); out.small.push({ c: wash(a, [x * a.width, y * a.height, sw, sh], sw * k * 1.5, sh * k * 1.5, i + 3, { norm: true, soft: .12 }), w: sw * k, h: sh * k }); }); } catch { /* 没有画也照样能读 */ } return out; };
+/** when：什么时候去取。没到之前书页照样能排，只是空着那一小块 */ export const paints = (when: Promise<unknown> = Promise.resolve()): Paints => { const out: Paints = { small: [] }; void (async () => { try { await when; const im = await Promise.all(SMALL.map(([u]) => load(u))), got: Paints['small'] = []; for (const [i, [, [x, y, w, h]]] of SMALL.entries()) { await inTurn(() => { const a = im[i], sw = w * a.width, sh = h * a.height, k = Math.min(410 / sw, 370 / sh); got.push({ c: wash(a, [x * a.width, y * a.height, sw, sh], sw * k * 1.5, sh * k * 1.5, i + 3, { norm: true, soft: .12 }), w: sw * k, h: sh * k }); }); } out.small.push(...got); } catch { /* 没有画也照样能读 */ } })(); return out; };

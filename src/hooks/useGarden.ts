@@ -188,6 +188,14 @@ const firstPosts = (times: number) => (first ??= (async () => {
   return Array.isArray(early) && early.length > 0 ? early as unknown[] : askCloud(times);
 })().finally(() => { setTimeout(() => { first = null; }, 4000); }));
 
+/** 随站发的那一份文章（scripts/post-snapshot，构建时存的）。开发时没有，拿到的是网页，当作没有 */
+let kept: Promise<BlogPost[]> | null = null;
+const spare = () => (kept ??= fetch('/posts.json')
+  .then(async r => (r.ok && /json/.test(r.headers.get('content-type') ?? '') ? (await r.json() as PostRow[]).map(fromRow) : []))
+  .catch(() => { kept = null; return []; }));
+/** 文章库多久没回应就先用那一份（毫秒）；平时一秒上下就回来了 */
+const PATIENCE = 2500;
+
 export const useGarden = () => {
   const [posts, setPosts] = useState<BlogPost[]>(() => readCache() ?? []);
   // 云端问过一次、有了说法（拿到了，或确实拿不到）。在这之前列表空着只是还没到，别说成「没有文章」
@@ -204,6 +212,14 @@ export const useGarden = () => {
     postsRef.current = sorted;
     setPosts(sorted);
     writeCache(sorted);
+  }, []);
+
+  // 手上一篇都没有时，先垫上随站发的那一份。不写缓存：它可能比库里旧，库一回来就换掉
+  const layIn = useCallback(async () => {
+    const rows = postsRef.current.length ? [] : await spare();
+    if (!rows.length || postsRef.current.length) return;
+    postsRef.current = sortByNewest(rows);
+    setPosts(postsRef.current);
   }, []);
 
   const fetchCloud = useCallback(async (fresh = true) => {
@@ -223,13 +239,15 @@ export const useGarden = () => {
       // 云端不可用（离线 / 表未建 / 凭证缺失）：有缓存就用缓存
       const cached = readCache();
       cloudOk.current = false;
+      if (!cached) await layIn();
       setSettled(true);
       if (cached) commit(cached);
-      else { postsRef.current = DEFAULT_POSTS; setPosts(DEFAULT_POSTS); } // 占位的那篇只垫着，不存进本机，下次来照样去云端取
+      else if (!postsRef.current.length) { postsRef.current = DEFAULT_POSTS; setPosts(DEFAULT_POSTS); } // 占位的那篇只垫着，不存进本机，下次来照样去云端取
     }
-  }, [commit]);
+  }, [commit, layIn]);
 
   useEffect(() => {
+    const late = setTimeout(() => { void layIn(); }, PATIENCE);
     // fetchCloud 的 setState 都在 await 之后，不是同步级联渲染；编译器看不穿 async，这里放行
     // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchCloud(false);
@@ -241,8 +259,8 @@ export const useGarden = () => {
       .channel(`garden_posts_sync_${Math.random().toString(36).slice(2)}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: TABLE }, () => fetchCloud())
       .subscribe();
-    return () => { supabase.removeChannel(channel); };
-  }, [fetchCloud]);
+    return () => { clearTimeout(late); supabase.removeChannel(channel); };
+  }, [fetchCloud, layIn]);
 
   // 返回新种下的文章（含生成的 id）：调用方需要它来实现「撤销」——
   //   落定成 draft 那一刻若被撤销，得知道 uproot 哪一条。

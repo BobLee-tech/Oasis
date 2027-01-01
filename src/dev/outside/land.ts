@@ -4,6 +4,7 @@ import { BORE, bore } from './tunnel';
 import * as T from 'three';
 import { FIRE_GLSL, fireUniforms } from './fire';
 import { KIT, WAYS, fetchBase, fetchWay, wayUniforms } from './ways';
+import { aboard } from '../swift/load';
 export { scenery, split } from './ways';
 
 export const LAND = /* glsl */ `
@@ -176,4 +177,4 @@ export const skyAt = (t: number, cloud: number, snow: number): Sky => {
   own.uMid.value.copy(s.mid); own.uPl.value.set(...a.pl).lerp(new T.Vector4(...b.pl), f); own.uJ.value = t;
   const el = t < .5 ? .16 + Math.sin(t * Math.PI) * .72 : Math.max(-.12, .88 - (t - .5) * 2.75), az = .62 - (t - .5) * .5; own.uEl.value = el; return { ...s, el, dir: new T.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)).normalize() };
 };
-let asked = false; export const landUniforms = () => { if (!asked) { asked = true; void Promise.all([fetchBase(), fetchWay(0)]).then(() => { (window as unknown as { CLOUDS: boolean }).CLOUDS = true; }); } return { ...own, uTree: { value: null as T.Texture | null }, uS: { value: 0 }, uT: { value: 0 }, uNight: { value: 0 }, uCloud: { value: 0 }, uWet: { value: 0 }, uPud: { value: 0 }, uSnow: { value: 0 }, uFog: { value: 0 }, uTunnel: { value: 0 }, uZen: { value: new T.Color() }, uHor: { value: new T.Color() }, uSunC: { value: new T.Color() }, uSunD: { value: new T.Vector3(0, .3, -1) }, uAmb: { value: new T.Color() }, uKey: { value: new T.Color() } }; };
+let drawn = () => {}; /** 窗外这一程的画片都到了：到了车才出洞 */ export const scenic = new Promise<void>((k) => { drawn = k; }); let asked = false; export const landUniforms = () => { if (!asked) { asked = true; void Promise.race([aboard, new Promise((k) => setTimeout(k, 9000))]).then(() => Promise.all([fetchBase(), fetchWay(0)])).then(() => { (window as unknown as { CLOUDS: boolean }).CLOUDS = true; drawn(); }); } return { ...own, uTree: { value: null as T.Texture | null }, uS: { value: 0 }, uT: { value: 0 }, uNight: { value: 0 }, uCloud: { value: 0 }, uWet: { value: 0 }, uPud: { value: 0 }, uSnow: { value: 0 }, uFog: { value: 0 }, uTunnel: { value: 0 }, uZen: { value: new T.Color() }, uHor: { value: new T.Color() }, uSunC: { value: new T.Color() }, uSunD: { value: new T.Vector3(0, .3, -1) }, uAmb: { value: new T.Color() }, uKey: { value: new T.Color() } }; };

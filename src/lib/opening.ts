@@ -30,9 +30,9 @@ const wants = () => !begun && !isQuiet() && !getPlayerSnapshot().isPlaying
 /**
  * 到了该有音乐的时候，叫一次 start。settle 是能直接放时先等的一会儿：
  * 窗边让人先看清眼前的悉尼，唱针再落下去，车才进隧道。hold 是先不去取歌的时间，
- * 免得一首几兆的歌和页面上的文章抢路。返回收场函数。
+ * 免得一首几兆的歌和页面上的文章抢路。after 是 settle 从哪一刻算起（窗边：车出了洞）。返回收场函数。
  */
-export const openWithMusic = (start: () => void, { settle = 0, hold = 0 } = {}) => {
+export const openWithMusic = (start: () => void, { settle = 0, hold = 0, after }: { settle?: number; hold?: number; after?: () => Promise<unknown> } = {}) => {
   let off = false, trying = false;
   const stop = () => { off = true; GESTURES.forEach((g) => removeEventListener(g, touched, true)); };
   const go = async (wait: number) => {
@@ -54,7 +54,7 @@ export const openWithMusic = (start: () => void, { settle = 0, hold = 0 } = {}) 
     void (async () => {
       await nap(hold); await seen();
       if (off || trying || !wants()) return;
-      if (await primeAudio() && !off) { stop(); off = false; void go(settle); }
+      if (await primeAudio() && !off) { stop(); off = false; await after?.(); void go(settle); }
     })();
   }
   return stop;

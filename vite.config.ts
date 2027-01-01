@@ -7,6 +7,8 @@ import musicStudio from './scripts/music-studio/plugin.mjs'
 import imageUpload from './scripts/image-upload/plugin.mjs'
 // 窗边（首页）的素材在 docs/ 下：构建时只挑用得到的拷进 dist，路径不变
 import windowAssets from './scripts/window-assets/plugin.mjs'
+// 文章库连不上时先用的那一份文章，构建时存进 dist/posts.json
+import postSnapshot from './scripts/post-snapshot/plugin.mjs'
 
 // https://vitejs.dev/config/
 export default defineConfig({
@@ -16,6 +18,7 @@ export default defineConfig({
     musicStudio(),
     imageUpload(),
     windowAssets(),
+    postSnapshot(),
   ],
   // 窗边把文章配图画到书页上，图床没开跨域，得从同源拿；线上由 vercel.json 的同名转发接手
   server: { proxy: { '/__img': { target: 'https://img.boblee.dev', changeOrigin: true, rewrite: (p) => p.slice(6) } } },

@@ -82,7 +82,9 @@
               put('pass', name, false, ok); put('blink', name, false, ok); }); },
           done: function () { el.dataset.out = ''; late = setTimeout(function () { delete el.dataset.on; delete el.dataset.live; }, 1400); },
           hide: function () { if (el.dataset.out === undefined) delete el.dataset.on; } };
-        if (!/^#\/(garden|resonance|constellation|letters|lanterns|atelier|yuantu)/.test(location.hash)) window.oasisWait.show();
+        if (!/^#\/(garden|resonance|constellation|letters|lanterns|atelier|yuantu)/.test(location.hash)) { window.oasisWait.show();
+          /* 车厢和她最沉：不等脚本，先去要。地址由构建时填（scripts/window-assets/plugin.mjs），开发时空着 */
+          if (window.WebGL2RenderingContext) { var cargo = window.oasisCargo = {}; [/*oasis-cargo*/].forEach(function (u) { cargo[u] = fetch(u); cargo[u].catch(function () {}); }); } }
       })();
     </script>
     <div id="root"></div>
