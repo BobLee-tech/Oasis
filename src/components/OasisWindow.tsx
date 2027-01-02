@@ -1,6 +1,7 @@
 // 🚃 窗边：正式首页。火车窗边坐着奈，桌上的书是文章、唱机是曲库、信是尺牍、手机是工坊的三件作品。
 //   场景本身在 src/dev/train/（Seat.tsx 起头，全程 three.js，不进首屏包），与演示页 docs/train.html 同一份代码。
-//   这里只管三件事：懒加载、起不来时交回原来的入口页（onFail）、站名点开后去别处的那一排门。
+//   Bob 登录了，桌上多一支笔：点它就摊开写作页（由 App.tsx 打开），发表完书翻到那一篇。
+//   这里只管四件事：提笔、懒加载、起不来时交回原来的入口页（onFail）、站名点开后去别处的那一排门。
 import { Component, Suspense, lazy, useCallback, useEffect, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import type { AppView } from '../types/auth';
@@ -29,11 +30,17 @@ interface OasisWindowProps {
   onGo: (view: AppView, origin?: { x: number; y: number }) => void;
   /** 没有 WebGL2、断网、脚本没下来：换回原来的入口页 */
   onFail: () => void;
+  /** 登录了才有：拿起桌上那支笔，带 id 是改那一篇 */
+  onWrite?: (id?: string) => void;
+  /** 写作页开着 */
+  away?: boolean;
+  /** 书的那一份文章只在坐下时取一次：发表以后换一个数，让它重新坐一回 */
+  issue: number;
 }
 
 const link = 'min-h-11 px-4 font-serif text-[15px] tracking-[0.12em] text-[#fff6e4] cursor-pointer rounded-full outline-none hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-[#39C5BB] transition-colors';
 
-export const OasisWindow = ({ onGo, onFail }: OasisWindowProps) => {
+export const OasisWindow = ({ onGo, onFail, onWrite, away, issue }: OasisWindowProps) => {
   const [open, setOpen] = useState(false);
   const reduce = !!useReducedMotion();
   // 一打开就是窗边：等待画面已经亮着，不再淡入；从别处走回来才浮起来
@@ -59,7 +66,7 @@ export const OasisWindow = ({ onGo, onFail }: OasisWindowProps) => {
     >
       <Guard onFail={onFail}>
         <Suspense fallback={<div className="absolute inset-0 bg-[#0d0906]" aria-hidden />}>
-          <Site onName={toggle} onFail={onFail} onReady={ready} />
+          <Site key={issue} onName={toggle} onFail={onFail} onReady={ready} onWrite={onWrite} away={away} />
         </Suspense>
       </Guard>
       <AnimatePresence>

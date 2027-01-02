@@ -1,8 +1,9 @@
 // 🖼️ 写作抽屉「Cover」一栏：这篇的卡片封面用哪张、框住哪里。
-//   来源五种：自动（插画 > 无图注 > 照片，图解不上）/ 文中某张 / 本地上传（npm run dev 下才有，压 webp 传 R2）/ 资源包 / 不用图（分类的纸）。
+//   来源五种：自动（插画 > 无图注 > 照片，图解不上）/ 文中某张 / 本地上传（lib/uploadImage.ts）/ 资源包 / 不用图（分类的纸）。
 //   手选的写成正文末尾一行 `[oasis-cover]: 地址`，自动的什么都不写（lib/coverImage.ts）；取景框交给 CoverFocusEditor。
 import React, { useMemo, useRef, useState } from 'react';
 import { extractImages, imageTier, pickCover, readCoverChoice, resolveCover, setCoverFocus, stripFocus, withFocus, writeCoverChoice, type CoverChoice } from '../../lib/coverImage';
+import { IMAGE_ACCEPT, uploadImage } from '../../lib/uploadImage';
 import { COVER_PACKS } from '../../data/coverPacks';
 import { CoverFocusEditor } from './CoverFocusEditor';
 
@@ -12,7 +13,6 @@ const TABS: { id: Tab; label: string }[] = [
 ];
 const TIER = ['插画', '无图注', '照片', '图解'];
 const PACK_ITEMS = COVER_PACKS.flatMap((p) => p.items);
-const CAN_UPLOAD = import.meta.env.DEV;
 
 const chip = (on: boolean) => `font-serif text-xs px-3 py-1.5 rounded-full border transition-colors duration-300 ${on ? 'text-[#39C5BB] border-[#39C5BB]/60 bg-[#39C5BB]/5' : 'text-slate-400 dark:text-slate-500 border-slate-300/50 dark:border-white/10 hover:border-slate-400 dark:hover:border-white/25'}`;
 const thumb = (on: boolean) => `group relative block w-[104px] text-left rounded-lg overflow-hidden border transition-all ${on ? 'border-[#39C5BB] ring-2 ring-[#39C5BB]/30' : 'border-slate-200/70 dark:border-white/10 hover:border-slate-400 dark:hover:border-white/30'}`;
@@ -46,10 +46,8 @@ export const CoverPicker: React.FC<{ content: string; onChange: (next: string) =
     if (!file) return;
     setUpload({ busy: true, error: '' });
     try {
-      const res = await fetch('/__upload/image', { method: 'POST', headers: { 'X-Filename': encodeURIComponent(file.name) }, body: file });
-      const json = await res.json().catch(() => ({ error: `上传失败（${res.status}）` }));
-      if (!res.ok || !json.url) throw new Error(json.error || `上传失败（${res.status}）`);
-      choose({ kind: 'src', src: json.url });
+      const url = await uploadImage(file);
+      choose({ kind: 'src', src: url });
       setUpload({ busy: false, error: '' });
     } catch (e) {
       setUpload({ busy: false, error: e instanceof Error ? e.message : String(e) });
@@ -90,14 +88,10 @@ export const CoverPicker: React.FC<{ content: string; onChange: (next: string) =
 
       {shown === 'local' && (
         <div className="flex items-center gap-3 flex-wrap font-serif text-xs text-slate-400 dark:text-slate-500">
-          {CAN_UPLOAD ? (
-            <>
-              <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp,image/heic,.heic,.heif" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} />
-              <button type="button" disabled={upload.busy} onClick={() => fileRef.current?.click()} className={`${chip(false)} disabled:opacity-40`}>{upload.busy ? '压缩上传中…' : '选一张本地图片'}</button>
-              <span>压成 1600 宽的 webp 传到 img.boblee.dev（与 npm run img 同一条路），只当封面、不进正文。</span>
-              {upload.error && <span className="text-[#FFB7C5]">{upload.error}</span>}
-            </>
-          ) : <span>本地上传要在本机 <code className="font-mono">npm run dev</code> 里写作时才有（要用 rclone 传 R2）。线上可以先用 <code className="font-mono">npm run img</code> 传好，图插进正文后在「文中」里选。</span>}
+          <input ref={fileRef} type="file" accept={IMAGE_ACCEPT} className="hidden" onChange={(e) => onFile(e.target.files?.[0])} />
+          <button type="button" disabled={upload.busy} onClick={() => fileRef.current?.click()} className={`${chip(false)} disabled:opacity-40`}>{upload.busy ? '压缩上传中…' : '选一张本地图片'}</button>
+          <span>只当封面，不进正文。</span>
+          {upload.error && <span className="text-[#FFB7C5]">{upload.error}</span>}
           {sourceOf() === 'local' && chosen && <img src={chosen} alt="" className="h-[64px] w-[104px] object-cover rounded-lg border border-[#39C5BB]" />}
         </div>
       )}

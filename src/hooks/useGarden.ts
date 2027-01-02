@@ -2,11 +2,13 @@
 // 🌱 数字花园数据层：Supabase 云端为权威源 + localStorage 本地缓存兜底。
 //   · 首屏：先用本地缓存瞬时点亮，再向云端拉取最新覆盖（不白屏、不等待）。
 //   · 实时：订阅 garden_posts 表变更，博客与知识星图（同源 useGarden）跨标签页/设备自动同步。
-//   · 离线 / 表未建：云端任何失败都静默回落到本地缓存，行为与旧版纯本地一致，绝不破坏可用性。
+//   · 离线 / 表未建：读不到就回落到本地缓存。
+//   · 写：每一篇先进「待寄」（lib/outbox.ts），库里确认收到才算完；没寄到的留在本机、说出来、自己再寄。
 // 公开 API 与旧版完全一致：{ posts, plantSeed, updateSeed, uprootSeed }。
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { supabase } from '../lib/supabase';
 import { stripCoverDef } from '../lib/coverImage';
+import { createOutbox, OUTBOX_KEY, type Trouble } from '../lib/outbox';
 
 // 🌱 条目类型：内置随笔 / 周报 / 学习笔记 / 成长 / 项目复盘 + 用户自定义分类（见 useCategories）
 export type PostType = string;
@@ -47,6 +49,12 @@ export interface SeedInput {
   slug?: string;         // 留空 → 从 title 自动生成
   excerpt?: string;      // 留空 → makeExcerpt 自动截断正文
 }
+
+/** 种下 / 改过之后：那篇文章；本机存住了没有；寄进文章库了没有 */
+export interface Planted { post: BlogPost; kept: boolean; sent: Promise<boolean> }
+
+/** 没填标签就空着。以前会补一个「Draft」，发表以后还挂在文章上 */
+const tagsOf = (tags: string[]) => (tags.length === 1 && tags[0] === 'Draft' ? [] : tags);
 
 const TABLE = 'garden_posts';
 const CACHE_KEY = 'oasis_garden_posts';
@@ -166,6 +174,53 @@ const toRow = (p: BlogPost) => ({
   series: p.series ?? null, slug: p.slug ?? null, share_token: p.shareToken ?? null,
 });
 
+/** 多久没回音就算没寄到（毫秒） */
+const SEND_LIMIT = 20000;
+const troubleOf = (error: unknown): Trouble => {
+  const { code = '', message = '', status } = (error ?? {}) as { code?: string; message?: string; status?: number };
+  if (status === 401 || code === '42501' || code.startsWith('PGRST30') || /jwt|row-level security/i.test(message)) return 'login';
+  return code && /^[0-9A-Z]{5}$/.test(code) ? 'other' : 'net';
+};
+/** 寄一篇进文章库。整行写进去再要回 id：权限不够时有的写法不报错、只是什么都没改，得看见回执才算 */
+const putRow = async (post: BlogPost) => {
+  const { data, error, status } = await supabase.from(TABLE).upsert(toRow(post), { onConflict: 'id' }).select('id').abortSignal(AbortSignal.timeout(SEND_LIMIT));
+  if (error) throw Object.assign(error, { status });
+  if (!data?.length) throw Object.assign(new Error('row-level security'), { code: '42501' });
+};
+export const outbox = createOutbox({
+  store: localStorage,
+  troubleOf,
+  deliver: async ({ post, base }, again) => {
+    if (again) {
+      const { data, error } = await supabase.from(TABLE).select('updated_at').eq('id', post.id).abortSignal(AbortSignal.timeout(SEND_LIMIT)).maybeSingle();
+      if (error) throw error;
+      if (data && Number(data.updated_at) > Math.max(post.updatedAt, base ?? 0)) return 'newer';
+    }
+    try { await putRow(post); } catch (error) {
+      // 短链和别的文章撞了（多半是在另一台电脑上起的）：加个短尾巴再寄，不为这个退稿
+      if ((error as { code?: string }).code !== '23505' || !post.slug) throw error;
+      await putRow({ ...post, slug: `${post.slug}-${post.id.slice(0, 4)}` });
+    }
+    return 'ok';
+  },
+});
+// 还有没寄到的：一打开、联上网、重新登录、回到这一页时都再寄一次；平时隔半分钟试一回
+const resend = () => { const s = outbox.state(); if (s.waiting.length && !s.sending && navigator.onLine) void outbox.flush(); };
+outbox.refresh();
+if (outbox.state().waiting.length) setTimeout(resend, 1500);
+window.addEventListener('online', resend);
+window.addEventListener('storage', (e) => { if (e.key === OUTBOX_KEY) outbox.refresh(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) resend(); });
+let known: boolean | undefined;
+supabase.auth.onAuthStateChange((event, session) => {
+  if (event === 'SIGNED_IN') {
+    if (known === false) first = null; // 登录前问来的那份没有草稿，别再拿它当第一份
+    setTimeout(resend, 0);
+  }
+  known = !!session;
+});
+setInterval(() => { if (!document.hidden) resend(); }, 30000);
+
 /** 问云端要全部文章。第一次来、手里什么都没有时多问两回：多半只是路上断了一下 */
 const askCloud = async (times: number) => {
   for (let i = 1; ; i += 1) {
@@ -199,18 +254,16 @@ const PATIENCE = 2500;
 const AHEAD = 700;
 
 export const useGarden = () => {
-  const [posts, setPosts] = useState<BlogPost[]>(() => readCache() ?? []);
+  const [posts, setPosts] = useState<BlogPost[]>(() => { const c = readCache(); return c ? sortByNewest(outbox.overlay(c)) : []; });
   // 云端问过一次、有了说法（拿到了，或确实拿不到）。在这之前列表空着只是还没到，别说成「没有文章」
   const [settled, setSettled] = useState(false);
-  // 云端是否可用：失败一次即标记，后续写入只走本地，保持离线可用
-  const cloudOk = useRef(true);
   // 始终持有最新 posts，供事件回调读取，避免把 posts 列进 useCallback 依赖造成订阅反复重建
   //   只经 commit 改，所以不必在渲染期同步
   const postsRef = useRef(posts);
 
   // 统一更新入口：写状态 + 同步本地缓存
   const commit = useCallback((next: BlogPost[]) => {
-    const sorted = sortByNewest(next);
+    const sorted = sortByNewest(outbox.overlay(next)); // 没寄到的盖在上面，谁的旧列表都抹不掉它
     postsRef.current = sorted;
     setPosts(sorted);
     writeCache(sorted);
@@ -220,7 +273,7 @@ export const useGarden = () => {
   const layIn = useCallback(async () => {
     const rows = postsRef.current.length ? [] : await spare();
     if (!rows.length || postsRef.current.length) return;
-    postsRef.current = sortByNewest(rows);
+    postsRef.current = sortByNewest(outbox.overlay(rows));
     setPosts(postsRef.current);
   }, []);
 
@@ -228,19 +281,17 @@ export const useGarden = () => {
     try {
       const times = readCache() ? 1 : 3;
       const data = await (fresh ? askCloud(times) : firstPosts(times));
-      cloudOk.current = true;
       setSettled(true);
       if (data && data.length > 0) {
         commit((data as PostRow[]).map(fromRow));
       } else if (!readCache()) {
         // 云端为空且本地也无缓存：植入默认首篇（并尝试上云）
         commit(DEFAULT_POSTS);
-        supabase.from(TABLE).insert(DEFAULT_POSTS.map(toRow)).then(({ error: e }) => { if (e) cloudOk.current = false; });
+        supabase.from(TABLE).insert(DEFAULT_POSTS.map(toRow)).then(() => undefined);
       }
     } catch {
       // 云端不可用（离线 / 表未建 / 凭证缺失）：有缓存就用缓存
       const cached = readCache();
-      cloudOk.current = false;
       if (!cached) await layIn();
       setSettled(true);
       if (cached) commit(cached);
@@ -262,12 +313,24 @@ export const useGarden = () => {
       .channel(`garden_posts_sync_${Math.random().toString(36).slice(2)}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: TABLE }, () => fetchCloud())
       .subscribe();
-    return () => { clearTimeout(ahead); clearTimeout(late); supabase.removeChannel(channel); };
-  }, [fetchCloud, layIn]);
+    // 刚登录：再问一次，草稿只有园丁问得到。切回标签页也会报 SIGNED_IN，那不算
+    let inside: boolean | undefined;
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      const fresh = event === 'SIGNED_IN' && inside === false;
+      inside = !!session;
+      if (fresh) setTimeout(() => { void fetchCloud(); }, 0);
+    });
+    // 同一页里的几处（花园、⌘K、窗边的书）跟着一起变，不必等库里传回来
+    const off = outbox.subscribe((gone) => {
+      if (!postsRef.current.length) return;
+      commit(gone ? postsRef.current.filter(p => p.id !== gone) : postsRef.current);
+    });
+    return () => { subscription.unsubscribe(); off(); clearTimeout(ahead); clearTimeout(late); supabase.removeChannel(channel); };
+  }, [fetchCloud, layIn, commit]);
 
   // 返回新种下的文章（含生成的 id）：调用方需要它来实现「撤销」——
   //   落定成 draft 那一刻若被撤销，得知道 uproot 哪一条。
-  const plantSeed = useCallback((input: SeedInput): BlogPost => {
+  const plantSeed = useCallback((input: SeedInput): Planted => {
     const now = Date.now();
     const title = input.title.trim() || 'Untitled Thought';
     const status = input.status ?? 'published';
@@ -278,53 +341,56 @@ export const useGarden = () => {
       date: friendlyDate(now), createdAt: now, updatedAt: now,
       growth: input.growth ?? 'seedling', status,
       type: input.type ?? 'thought',
-      tags: input.tags.length > 0 ? input.tags : ['Draft'], color: input.color, content: input.content,
+      tags: tagsOf(input.tags), color: input.color, content: input.content,
       series: input.series?.trim() || undefined,
       slug: uniqueSlug(title, input.slug, postsRef.current),
       // 🔒 只有 unlisted 才需要令牌；draft/published 都靠 RLS 直接判定，不必生成一个用不上的 token
       shareToken: status === 'unlisted' ? crypto.randomUUID() : undefined,
     };
+    const { kept, sent } = outbox.hold(newPost, null);
     commit([newPost, ...postsRef.current]); // 乐观更新
-    if (cloudOk.current) supabase.from(TABLE).insert(toRow(newPost)).then(({ error }) => { if (error) cloudOk.current = false; });
-    return newPost;
+    return { post: newPost, kept, sent };
   }, [commit]);
 
   // 🌿 opts.touch：是否算一次「照料」（updatedAt 刷新，供 Colophon / 「最近照料」展示）。
   //   默认 true——编辑器里显式点 Update/Publish 一直是明确的照料动作，不改这条老路径的语义。
   //   传 false 用于「关闭编辑器即落定」这类顺手保存：调用方已经算过 diff 够不够格，
   //   不够格（只是改错别字）就不该让这篇文章显得「刚被认真修订过」。
-  const updateSeed = useCallback((id: string, input: SeedInput, opts?: { touch?: boolean }) => {
+  //   草稿头一回公开，日期按发表这天算，不按开稿那天。opts.date 给了就用给的（撤销、或执意用开稿那天）。
+  const updateSeed = useCallback((id: string, input: SeedInput, opts?: { touch?: boolean; date?: number }): Planted => {
     const existing = postsRef.current.find(p => p.id === id);
-    const touch = opts?.touch ?? true;
-    const updatedAt = touch ? Date.now() : (existing?.updatedAt ?? Date.now());
+    if (!existing) return plantSeed(input);
+    const now = Date.now();
     const title = input.title.trim() || 'Untitled';
     const status = input.status ?? 'published';
-    const patch = {
-      title, tags: input.tags.length > 0 ? input.tags : ['Draft'],
+    const debut = existing.status === 'draft' && status !== 'draft';
+    const createdAt = opts?.date ?? (debut ? now : existing.createdAt);
+    const post: BlogPost = {
+      ...existing,
+      title, tags: tagsOf(input.tags),
       color: input.color, content: input.content, type: input.type ?? 'thought',
       excerpt: input.excerpt?.trim() || makeExcerpt(input.content),
       series: input.series?.trim() || undefined,
-      updatedAt,
+      createdAt,
+      date: createdAt === existing.createdAt ? existing.date : friendlyDate(createdAt),
+      updatedAt: debut ? now : (opts?.touch ?? true) ? now : existing.updatedAt,
       growth: input.growth ?? 'seedling', status,
       slug: uniqueSlug(title, input.slug, postsRef.current, id),
       // 沿用已有令牌（旧分享链接不会因为改回 unlisted 而失效）；首次转 unlisted 才现生成一个
-      shareToken: status === 'unlisted' ? (existing?.shareToken ?? crypto.randomUUID()) : existing?.shareToken,
+      shareToken: status === 'unlisted' ? (existing.shareToken ?? crypto.randomUUID()) : existing.shareToken,
     };
-    commit(postsRef.current.map(p => p.id === id ? { ...p, ...patch } : p));
-    if (cloudOk.current) {
-      const dbPatch = {
-        title: patch.title, tags: patch.tags, color: patch.color, content: patch.content, type: patch.type,
-        excerpt: patch.excerpt, series: patch.series ?? null, growth: patch.growth, status: patch.status,
-        updated_at: updatedAt, slug: patch.slug, share_token: patch.shareToken ?? null,
-      };
-      supabase.from(TABLE).update(dbPatch).eq('id', id).then(({ error }) => { if (error) cloudOk.current = false; });
-    }
-  }, [commit]);
+    const { kept, sent } = outbox.hold(post, existing.updatedAt);
+    commit(postsRef.current.map(p => p.id === id ? post : p));
+    return { post, kept, sent };
+  }, [commit, plantSeed]);
 
-  const uprootSeed = useCallback((id: string) => {
+  const uprootSeed = useCallback(async (id: string) => {
+    const dropped = outbox.drop(id);
     commit(postsRef.current.filter(p => p.id !== id));
-    if (cloudOk.current) supabase.from(TABLE).delete().eq('id', id).then(({ error }) => { if (error) cloudOk.current = false; });
-  }, [commit]);
+    await dropped;
+    const { error } = await supabase.from(TABLE).delete().eq('id', id);
+    if (error) { outbox.undrop(id); await fetchCloud(); } // 没删成：让它回来，别假装删了
+  }, [commit, fetchCloud]);
 
   // ☁️ 一键迁移：把当前所有本地文章 upsert 到云端（按 id 去重，可重复安全执行）。
   //    返回 { count } 表示同步条数；若表未建 / 未登录 / 离线则抛错，由调用方提示。
@@ -332,8 +398,7 @@ export const useGarden = () => {
     const all = postsRef.current;
     if (all.length === 0) return { count: 0 };
     const { error } = await supabase.from(TABLE).upsert(all.map(toRow), { onConflict: 'id' });
-    if (error) { cloudOk.current = false; throw error; }
-    cloudOk.current = true;
+    if (error) throw error;
     return { count: all.length };
   }, []);
 

@@ -21,11 +21,13 @@ import { useCoarsePointer } from './hooks/useCoarsePointer';
 import { getVisitorAlias } from './lib/visitor';
 import { onRipple } from './lib/rippleSignal';
 
-import { OasisTerminal } from './components/OasisTerminal';
 import { OasisBackground } from './components/OasisBackground';
 import { OasisGarden } from './components/OasisGarden';
 import { OasisBottomChrome } from './components/OasisBottomChrome';
 import { OasisWindow, loadWindow } from './components/OasisWindow';
+import { UnsentNotice } from './components/garden/UnsentNotice';
+import { SignIn } from './components/garden/SignIn';
+import type { Shown } from './components/garden/Writer';
 import { GardenViewSwitch } from './components/GardenViewSwitch';
 import { SCENE_OF } from './components/yuantu/scenes';
 import { OasisPalette, type PaletteView } from './components/OasisPalette';
@@ -264,13 +266,20 @@ const RippleBloom = ({ origin, view }: { origin: RippleOrigin; view: AppView }) 
   );
 };
 
+// 🖋️ 收藏 #/write，点开就写：写作页先出来，窗边等写完再坐进去，不和打字抢
+const pen = () => import('./components/garden/WindowWriter');
+const WindowWriter = lazy(() => pen().then(m => ({ default: m.WindowWriter })));
+const WRITE = '#/write';
+const startWriting = window.location.hash === WRITE;
+if (startWriting) void pen().catch(() => undefined);
+
 // 🚃 一打开就是窗边的话，不演黑场：等待画面在 index.html 里，场景的代码也不等 React，先去取
 const startAtWindow = hasWebGL2 && parseHash(window.location.hash).view === 'welcome';
-if (startAtWindow) void loadWindow().catch(() => undefined);
+if (startAtWindow && !startWriting) void loadWindow().catch(() => undefined);
 else (window as unknown as { oasisWait?: { hide: () => void } }).oasisWait?.hide(); // 没有 WebGL2：收起等待画面，走旧入口页
 
 function App() {
-  const { isAdmin, logout } = useAuth();
+  const { isAdmin, isLoading: authLoading, logout } = useAuth();
 
   const { route, navigate } = useHashRoute();
 
@@ -371,25 +380,66 @@ function App() {
     return () => clearTimeout(t);
   }, []);
 
-  // 🕳️ 终端暗门：反引号 ` 键召唤 / ESC 关闭；已是 creator 时无需再召
-  const [showTerminal, setShowTerminal] = useState(false);
-  const clockTaps = useRef<number[]>([]);
+  // 🖋️ 提笔：桌上那支笔、` 键、#/write、连点时钟，都到这里。登录过就直接摊开写作页，没登录先登录，登完接着写
+  const [desk, setDesk] = useState<{ n: number; id?: string } | null>(null);
+  const [writing, setWriting] = useState(false);
+  const [issue, setIssue] = useState(0);
+  const [signIn, setSignIn] = useState<'write' | 'only' | null>(null);
+  const [writeFirst, setWriteFirst] = useState(startWriting); // 直奔写作来的：窗边先不开
+  const [wanted, setWanted] = useState(startWriting);         // 地址要写，等登录状态有了说法
+  const opened = useRef(false);
+  const write = useCallback((id?: string) => { setSimulateGuest(false); setDesk(d => ({ n: (d?.n ?? 0) + 1, id })); }, []);
+  const askWrite = useCallback(() => {
+    if (document.querySelector('[data-writer], [data-signin]')) return; // 已经开着
+    if (isAdmin) write(); else setSignIn('write');
+  }, [isAdmin, write]);
+  const leaveDesk = useCallback(() => {
+    if (window.location.hash === WRITE) window.history.replaceState(null, '', '#/');
+    setWriteFirst(false);
+  }, []);
+  const handleOpen = useCallback((open: boolean) => {
+    setWriting(open);
+    if (open) opened.current = true;
+    else if (opened.current) { opened.current = false; leaveDesk(); }
+  }, [leaveDesk]);
+  const handleWritten = useCallback((shown: Shown | null) => {
+    if (!shown || !atWindow) return; // 花园的列表自己会变，只有窗边的书要重新坐下、翻到那篇
+    window.history.replaceState(null, '', shown.gone ? '#/' : `#/book/${encodeURIComponent(shown.id)}`);
+    setIssue(v => v + 1);
+  }, [atWindow]);
+  useEffect(() => {
+    const f = () => { if (window.location.hash === WRITE) setWanted(true); };
+    window.addEventListener('hashchange', f);
+    return () => window.removeEventListener('hashchange', f);
+  }, []);
+  useEffect(() => {
+    if (!wanted || authLoading) return;
+    const t = setTimeout(() => { setWanted(false); askWrite(); }, 0);
+    return () => clearTimeout(t);
+  }, [wanted, authLoading, askWrite]);
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
       const typing = t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t.isContentEditable;
-      if (e.key === '`' && !typing && !isAdmin) { e.preventDefault(); setShowTerminal(v => !v); }
-      if (e.key === 'Escape') setShowTerminal(false);
+      // 按键位认：中文输入法下这个键打出来的是「·」
+      if ((e.code === 'Backquote' || e.key === '`') && !typing && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey) { e.preventDefault(); askWrite(); }
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
+  }, [askWrite]);
+  // 登录了，写作页就先备着，点了马上开
+  useEffect(() => {
+    if (!isAdmin) return;
+    const t = setTimeout(() => { void pen().catch(() => undefined); }, startWriting ? 0 : 6000);
+    return () => clearTimeout(t);
   }, [isAdmin]);
 
-  // 移动端暗号：2.5 秒内连点右上角时钟 5 次
+  // 手机上没有那个键：2.5 秒内连点右上角时钟 5 次
+  const clockTaps = useRef<number[]>([]);
   const handleClockTap = () => {
     const now = Date.now();
     clockTaps.current = [...clockTaps.current.filter(ts => now - ts < 2500), now];
-    if (clockTaps.current.length >= 5) { clockTaps.current = []; if (!isAdmin) setShowTerminal(true); }
+    if (clockTaps.current.length >= 5) { clockTaps.current = []; askWrite(); }
   };
 
   useEffect(() => {
@@ -397,11 +447,6 @@ function App() {
     if (atWindow || terminalStatus !== 'granted') return;
     return openWithMusic(() => playTrack(getPlayerSnapshot().track), { hold: 3000 });
   }, [atWindow, terminalStatus]);
-
-  const handleTerminalSuccess = () => {
-    setShowTerminal(false); setBgPhase('blooming');
-    setTimeout(() => setBgPhase('zen'), 2500);
-  };
 
   // 登出后回到访客欢迎页，而非终端锁屏
   const handleLogout = async () => {
@@ -494,7 +539,7 @@ function App() {
         {/* 窗边叠在别处上面：走时窗边化开、回来时浮起，底下那一处始终在，不先退空再进来 */}
         <AnimatePresence>
           {terminalStatus === 'checking' && <motion.div key="checking" className="absolute inset-0 bg-[#050505] z-50" exit={{ opacity: 0, transition: { duration: 1 } }} />}
-          {terminalStatus === 'granted' && bgPhase === 'zen' && atWindow && <OasisWindow key="window" onGo={handleViewChange} onFail={handleWindowFail} />}
+          {terminalStatus === 'granted' && bgPhase === 'zen' && atWindow && !writeFirst && <OasisWindow key="window" onGo={handleViewChange} onFail={handleWindowFail} onWrite={effectiveIsAdmin ? write : undefined} away={writing} issue={issue} />}
           {terminalStatus === 'granted' && bgPhase === 'zen' && appView === 'welcome' && !windowOk && (
             <OasisGarden key="garden" visitorName={effectiveIsAdmin ? "Bob Lee" : (getVisitorAlias() ?? "Visitor")} isReturningUser={effectiveIsAdmin || getVisitorAlias() !== null} onEnterGarden={() => handleViewChange('garden')} onOpenScroll={() => handleViewChange('yuantu')} />
           )}
@@ -555,6 +600,9 @@ function App() {
         {bgPhase === 'blooming' && <motion.div className="absolute inset-0 z-[5] pointer-events-none bg-gradient-to-tr from-[#39C5BB]/15 via-transparent to-[#FFB7C5]/15" initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1.5, opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 2.5, ease: "easeInOut" }} />}
       </AnimatePresence>
 
+      {/* 📮 有没传上去的文章就说一声 */}
+      <UnsentNotice onSignIn={isAdmin ? undefined : () => setSignIn('only')} />
+
       {/* ⌘K 命令面板：搜文章 / 去往场所 / 切主题，全站唯一的漫游入口 */}
       {terminalStatus === 'granted' && (
         <OasisPalette
@@ -567,19 +615,9 @@ function App() {
         />
       )}
 
-      {/* 🕳️ 终端暗门覆盖层：只属于园丁的后门，点击空白或 ESC 关闭 */}
-      <AnimatePresence>
-        {showTerminal && (
-          <motion.div
-            key="terminal-overlay"
-            className="fixed inset-0 z-[400] flex items-center justify-center bg-[#050505]/90 backdrop-blur-sm"
-            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.4 }}
-            onClick={(e) => { if (e.target === e.currentTarget) setShowTerminal(false); }}
-          >
-            <OasisTerminal onSuccess={handleTerminalSuccess} />
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {/* 🖋️ 写作页与登录。登录中途过期也不撤写作页，手上的字还在 */}
+      {desk && (isAdmin || writing) && <Suspense fallback={null}><WindowWriter desk={desk} onOpen={handleOpen} onDone={handleWritten} /></Suspense>}
+      {signIn && <SignIn toWrite={signIn === 'write'} onDone={() => { setSignIn(null); if (signIn === 'write') write(); }} onCancel={() => { setSignIn(null); if (!writing) leaveDesk(); }} />}
     </div>
   );
 }
