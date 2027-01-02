@@ -14,7 +14,7 @@ import { tunnel } from '../outside/tunnel';
 import { seasonHere } from '../outside/sydney';
 import { crate, type Album } from './records';
 import { book, gramophone, TOP } from './things';
-import { letters, mails } from './letters';
+import { im, letters, mails } from './letters';
 import { newspaper } from './paper';
 import { keepsake } from './keepsake';
 import { FRIENDS } from '../../data/friends';
@@ -47,7 +47,7 @@ export const world = async (host: HTMLElement, words: Promise<unknown> = Promise
   const gu = { ...shared, ...br0.uniforms, uRf: { value: refl.texture }, uDk: { value: 0 }, uV: { value: view.texture }, uR: { value: new T.Vector2() }, uMir: { value: .3 }, uWet: { value: 0 }, uDt: { value: 0 }, uBl: { value: 0 }, uSnow: lu.uSnow, uMist: { value: 0 }, uTun: lu.uTunnel, uNi: lu.uNight, uT: lu.uT };
   const glass = new T.Mesh(new T.PlaneGeometry(1.90, 1.02), new T.ShaderMaterial({ uniforms: gu, vertexShader: 'varying vec2 vUv; varying vec3 vP; void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position, 1.); vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }', fragmentShader: PANE(COMMON) })); glass.position.set(-.03, 1.35, -.835); sc.add(glass);
   /* 车厢 */ 
-  /* 信上要用的图先要来，不排在模型后头 */ ['/lights/tex/fleck.webp', '/lights/motif/bird.webp', '/lights/motif/spray.webp', '/lights/motif/blossom.webp'].forEach((u) => { new Image().src = u; });
+  /* 信上要用的图先要来，不排在模型后头 */ ['/lights/tex/fleck.webp', '/lights/motif/bird.webp', '/lights/motif/spray.webp', '/lights/motif/blossom.webp'].forEach((u) => void im(u));
   const pnt0 = paints(aboard), pp0 = newspaper('/docs/train/desk17/pic.webp'); const cargo = Promise.all([model(CAB + 'cabin.glb'), model('/docs/train/girl18/awan.glb'), up(r, pack(CAB + 'room')), up(r, pack(CAB + 'near')), up(r, pack(CAB + 'table')), up(r, pack(CAB + 'props')), up(r, pack(CAB + 'desk', true)), up(r, pack(CAB + 'incense'))]); cargo.catch(() => undefined); /* 最沉的都下来了，窗外的才上路，不抢 */ void landed(cargo).then(ringAboard);
   /* 桌上：不用等模型，趁它们还在路上先摆好、把着色器交给显卡 */ let cr: ReturnType<typeof crate> | null = null; void soon(r, sc, cam, fx.main); const gr = gramophone(), bk = book(pnt0), le = (await words, await letters(mails(FRIENDS, 'https://boblee.dev'))); const kp = await keepsake('/docs/train/desk17/painting.webp', '/docs/train/desk17/wallpaper.webp', le); const pp = await pp0; sc.add(pp.root, gr.root, bk.root, le.root, kp.root); if (albums) { cr = crate(await albums); sc.add(cr.root); } void soon(r, sc, cam, fx.main); void send(r, sc);
   const [cab, girl, room, near, table, props, desk, inc0] = await cargo, deskB = desk, tableB = table, tex: Record<string, { a: T.Texture; t: T.Texture }> = { room, near, table, props, incense: inc0 }; shared.uDesk.value = desk.t; shared.uDeskB.value = deskB.t; shared.uDeskOn.value = 1; bareTable(tableB.t);

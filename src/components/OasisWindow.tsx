@@ -8,8 +8,10 @@ import { PLACE_NAME } from '../lib/places';
 import { openPalette } from '../lib/palette';
 import { OasisDock } from './OasisDock';
 
+/** 只取一次：第二次 import 时 Vite 看见样式表的 link 已经在，就不等它下完，场景会先跑起来，信和书上的字拿后备字体画 */
+let coming: Promise<{ default: typeof import('../dev/train/Seat').Site }> | null = null;
 /* eslint-disable-next-line react-refresh/only-export-components -- App 在渲染前就先去取 */
-export const loadWindow = () => import('../dev/train/Seat').catch(() => new Promise((k) => setTimeout(k, 1500)).then(() => import('../dev/train/Seat'))).then((m) => ({ default: m.Site })); // 断一次就再取一次
+export const loadWindow = () => (coming ??= import('../dev/train/Seat').catch(() => new Promise((k) => setTimeout(k, 1500)).then(() => import('../dev/train/Seat'))).then((m) => ({ default: m.Site }), (e: unknown) => { coming = null; throw e; })); // 断一次就再取一次
 const Site = lazy(loadWindow);
 
 /** 等待画面：index.html 里那段（车厢里先亮一盏灯）。坐定过一次以后，回来就不再等 */

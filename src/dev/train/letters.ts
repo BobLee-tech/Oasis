@@ -63,7 +63,7 @@ const write = (g: G, m: Mail, ink: string, art: HTMLImageElement | null): Box[] 
   pen(g, m.sign, X1, 1268, 122, 1); g.globalAlpha = .8; brush(g, m.date, X1, 1372, 62, 1); g.globalAlpha = 1; return [];
 };
 
-const im = (u: string) => new Promise<HTMLImageElement | null>((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = u; });
+/** 信上的图：world.ts 一开头就来要一遍，这里拿的是同一张，不再排第二回队（浏览器会把低优先的图压在窗外的大图后头） */ const held = new Map<string, Promise<HTMLImageElement | null>>(); export const im = (u: string) => { let p = held.get(u); if (!p) held.set(u, p = new Promise((ok) => { const i = new Image(); i.fetchPriority = 'high'; i.onload = () => ok(i); i.onerror = () => { held.delete(u); ok(null); }; i.src = u; })); return p; };
 /** 木刻的墨版（白是墨）染成一个颜色 */
 const print = (a: HTMLImageElement | null, w: number, h: number, color: string) => { const c = canvas(w, h), g = c.getContext('2d', { willReadFrequently: true })!; if (!a) return c; g.drawImage(a, 0, 0, w, h); const d = g.getImageData(0, 0, w, h), p = d.data, k = new T.Color(color).convertLinearToSRGB(); for (let i = 0; i < p.length; i += 4) { p[i + 3] = Math.max(0, p[i] - 26) * 1.12; p[i] = k.r * 255; p[i + 1] = k.g * 255; p[i + 2] = k.b * 255; } g.putImageData(d, 0, 0); return c; };
 const css = (c: T.Color) => `#${c.getHexString()}`, blend = (a: string, b: string, k: number) => { const x = new T.Color(a).convertLinearToSRGB(), y = new T.Color(b).convertLinearToSRGB(); return css(x.lerp(y, k).convertSRGBToLinear()); };

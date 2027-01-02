@@ -195,6 +195,8 @@ const spare = () => (kept ??= fetch('/posts.json')
   .catch(() => { kept = null; return []; }));
 /** 文章库多久没回应就先用那一份（毫秒）；平时一秒上下就回来了 */
 const PATIENCE = 2500;
+/** 还没到那时候就先把它下着：头一次打开路上挤，到点才去要还得再排一两秒 */
+const AHEAD = 700;
 
 export const useGarden = () => {
   const [posts, setPosts] = useState<BlogPost[]>(() => readCache() ?? []);
@@ -247,6 +249,7 @@ export const useGarden = () => {
   }, [commit, layIn]);
 
   useEffect(() => {
+    const ahead = setTimeout(() => { if (!postsRef.current.length) void spare(); }, AHEAD);
     const late = setTimeout(() => { void layIn(); }, PATIENCE);
     // fetchCloud 的 setState 都在 await 之后，不是同步级联渲染；编译器看不穿 async，这里放行
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -259,7 +262,7 @@ export const useGarden = () => {
       .channel(`garden_posts_sync_${Math.random().toString(36).slice(2)}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: TABLE }, () => fetchCloud())
       .subscribe();
-    return () => { clearTimeout(late); supabase.removeChannel(channel); };
+    return () => { clearTimeout(ahead); clearTimeout(late); supabase.removeChannel(channel); };
   }, [fetchCloud, layIn]);
 
   // 返回新种下的文章（含生成的 id）：调用方需要它来实现「撤销」——
