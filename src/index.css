@@ -726,3 +726,16 @@ body {
     flex: none;
   }
 }
+
+/* 📱 手机：九、十号的小字放到看得清；筛选那几排字小，手指能点的地方往外放一圈 */
+@media (max-width: 767px) {
+  .text-\[9px\], .text-\[10px\] { font-size: 11px; }
+  /* 代码块左上角写着语言，头一行往下让 */
+  .group\/code:has(> span) > pre { padding-top: 2.2rem; }
+}
+@media (pointer: coarse) {
+  /* 输入框不到 16px，iPhone 一点进去就把整页放大 */
+  input.text-xs, input.text-sm, textarea.text-xs, textarea.text-sm { font-size: 16px; }
+  .oasis-taps button { position: relative; }
+  .oasis-taps button::after { content: ''; position: absolute; inset: -12px -8px; }
+}

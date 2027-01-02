@@ -6,6 +6,7 @@ import { TOP, seg, canvas, texOf } from './things';
 import { fit, line, tate } from './type';
 import { load } from './paint';
 import type { Held } from './swap';
+import { POCKET } from '../swift/pocket';
 
 export interface Song { id: string; title: string; artist: string; color: string }
 export interface Album { key: string; title: string; artist: string; year?: number; songs: Song[] }
@@ -29,7 +30,7 @@ const LOOK: Record<string, Look> = {
 const SPARE = ['plates/tsuru', 'plates/boshu', 'plates/yatsuhashi', 'plates/fuji', 'ukiyoe/kintai', 'plates/ume', 'rimpa/ume'];
 const lookOf = (a: Album, k: number): Look => LOOK[a.title] ?? LOOK[a.key] ?? { im: SPARE[k % SPARE.length], at: [.5, .5, .92], lay: (['full', 'plate', 'low'] as Lay[])[k % 3], bg: ink(mean(a), .88, .6), fg: ink(mean(a), .22, .7) };
 const S = 1024, OB = 156, front = (a: Album, k: number) => {
-  const c = canvas(S, S), g = c.getContext('2d')!, r = rnd(k * 7919 + a.title.length * 131 + 17), L = lookOf(a, k), t = texOf(c), PW = S - OB, cx = OB + PW / 2; t.anisotropy = 16;
+  const sc = POCKET ? .625 : 1, c = canvas(S * sc, S * sc), g = c.getContext('2d')!, r = rnd(k * 7919 + a.title.length * 131 + 17), L = lookOf(a, k), t = texOf(c), PW = S - OB, cx = OB + PW / 2; t.anisotropy = 16; g.scale(sc, sc);
   const draw = (im: HTMLImageElement | null) => { g.globalAlpha = 1; g.fillStyle = L.bg; g.fillRect(0, 0, S, S); const pic = (x: number, y: number, w: number, h: number) => { if (!im) return; const kk = Math.min(im.width / w, im.height / h) * L.at[2], sw = w * kk, sh = h * kk; g.imageSmoothingQuality = 'high'; g.drawImage(im, clamp(L.at[0] * im.width - sw / 2, 0, im.width - sw), clamp(L.at[1] * im.height - sh / 2, 0, im.height - sh), sw, sh, x, y, w, h); };
     if (L.lay === 'full') pic(OB, 0, PW, S); if (L.lay === 'plate') { const m = 74; pic(OB + m, 140, PW - m * 2, 744); g.lineWidth = 2; g.strokeStyle = 'rgba(20,14,10,.28)'; g.strokeRect(OB + m, 140, PW - m * 2, 744); g.strokeStyle = 'rgba(255,255,255,.35)'; g.strokeRect(OB + m - 3, 137, PW - m * 2 + 6, 750); } if (L.lay === 'low') pic(OB, 236, PW, S - 236); if (L.lay === 'split') pic(OB, 0, PW, 812);
     if (L.lay === 'moon') { const cy = 512, R = 352; g.save(); g.shadowColor = 'rgba(248,222,150,.55)'; g.shadowBlur = 90; g.fillStyle = '#e9d59b'; g.beginPath(); g.arc(cx, cy, R, 0, 7); g.fill(); g.restore(); g.save(); g.beginPath(); g.arc(cx, cy, R, 0, 7); g.clip(); pic(cx - R, cy - R, R * 2, R * 2); g.globalCompositeOperation = 'soft-light'; const q = g.createRadialGradient(cx, cy, 30, cx, cy, R); q.addColorStop(0, 'rgba(255,238,180,.75)'); q.addColorStop(1, 'rgba(60,30,10,.55)'); g.fillStyle = q; g.fillRect(0, 0, S, S); g.restore(); }

@@ -82,11 +82,16 @@
               put('pass', name, false, ok); put('blink', name, false, ok); }); },
           done: function () { el.dataset.out = ''; late = setTimeout(function () { delete el.dataset.on; delete el.dataset.live; }, 1400); },
           hide: function () { if (el.dataset.out === undefined) delete el.dataset.on; } };
-        if (!/^#\/(garden|resonance|constellation|letters|lanterns|atelier|yuantu|write)/.test(location.hash)) { window.oasisWait.show();
+        /* 手机的保险：窗边开着的时候记一笔，正常离开就划掉。笔还在，说明上回页面是被系统关掉的（多半是内存不够），这一个小时先走轻的入口页 */
+        if (matchMedia('(pointer: coarse)').matches) try { var L = localStorage, T = 'oasis_window_on', Q = 'oasis_light', now = Date.now(), at = +L.getItem(T);
+          if (at && now - at < 9e5) L.setItem(Q, now); L.removeItem(T); window.oasisLight = now - +L.getItem(Q) < 36e5;
+          window.oasisHold = function () { if (window.oasisLight) return; var on = function () { try { if (document.visibilityState === 'visible') L.setItem(T, Date.now()); else L.removeItem(T); } catch (e) { /* 存不下就没有这道保险 */ } }; on(); setInterval(on, 3e5); document.addEventListener('visibilitychange', on); addEventListener('pagehide', function () { try { L.removeItem(T); } catch (e) { /* 同上 */ } }); window.oasisHold = function () {}; };
+        } catch (e) { /* 存不下就没有这道保险 */ }
+        if (!window.oasisLight && !/^#\/(garden|resonance|constellation|letters|lanterns|atelier|yuantu|write)/.test(location.hash)) { if (window.oasisHold) window.oasisHold(); window.oasisWait.show();
           /* 线上按先来后到送：场景的脚本、样式、坐定前要用的字排在两个大模型前头。地址都由构建时填（scripts/window-assets/plugin.mjs），开发时空着 */
           [/*oasis-first*/].forEach(function (f) { var l = document.createElement('link'); l.rel = f[0]; l.href = f[1]; if (f[2]) l.as = f[2]; l.crossOrigin = ''; document.head.appendChild(l); });
           /* 车厢和她最沉：不等脚本，先去要 */
-          if (window.WebGL2RenderingContext) setTimeout(function () { var cargo = window.oasisCargo = {}; [/*oasis-cargo*/].forEach(function (u) { cargo[u] = fetch(u); cargo[u].catch(function () {}); }); }, 0); }
+          if (window.WebGL2RenderingContext) setTimeout(function () { var cargo = window.oasisCargo = {}; [/*oasis-cargo*/].forEach(function (u) { if (matchMedia('(pointer: coarse)').matches) u = u.replace('awan.glb', 'pocket/awan.glb'); /* 手机要小一号的（src/dev/swift/pocket.ts） */ cargo[u] = fetch(u); cargo[u].catch(function () {}); }); }, 0); }
       })();
     </script>
     <div id="root"></div>

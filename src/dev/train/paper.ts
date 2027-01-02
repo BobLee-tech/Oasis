@@ -12,6 +12,7 @@ import { type as cast } from './press';
 import { fetchInk } from './brush';
 import { FULL, LINE, PX, PY, SRC, TALL, front, sheet, type Stop } from './issue';
 import { PICS, PIECES, pick, type Hour, type Piece, type Sky } from './pieces';
+import { POCKET } from '../swift/pocket';
 
 const V3 = T.Vector3, Q = T.Quaternion, clamp = T.MathUtils.clamp, damp = T.MathUtils.damp, lerp = T.MathUtils.lerp, PI = Math.PI;
 /** 纸宽、半张的高、折痕那一小段弧长 */ const W = .19, H = W * PY / PX, C = .0062, GAP = 2 * C / PI;
@@ -46,7 +47,7 @@ export const newspaper = async (_old?: string) => { void _old;
   const choose = (o: Out) => ASKED ?? pick({ sky: skyOf(o), hour: hourOf(o.tod), season: o.open ? seasonOut() : seasonHere(), day: Math.floor(Date.now() / 864e5) }), h0 = clock().hour; let piece = choose({ open: false, tun: 0, tod: h0 < 5 || h0 > 20 ? 1 : h0 > 18 ? .75 : .4, wet: 0, snow: 0, fog: 0, cloud: 0 });
   /** 这一篇的画和字：字要先取到，画布上才不会缺 */ const picOf = async (p: Piece) => { const fonts = Promise.race([Promise.all([cast(), fetchInk(['name', p.id])]).catch(() => null), new Promise((k) => setTimeout(k, 4000))]); const [im] = await Promise.all([p.pic ? load(PICS[p.pic]) : null, fonts]); return im; };
   const [im] = await Promise.all([picOf(piece), Promise.race([Promise.all([need('song', piece.title, 600)]).catch(() => null), new Promise((k) => setTimeout(k, 4000))])]);
-  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, S = 1.5, { c: fc, g: fg } = sheet(S), ft = (front(fg, piece, im), texOf(fc)), geo = cloth(), root = new T.Group(), body = new T.Group();
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, S = POCKET ? 1 : 1.5, { c: fc, g: fg } = sheet(S), ft = (front(fg, piece, im), texOf(fc)), geo = cloth(), root = new T.Group(), body = new T.Group();
   const bend = { uFold: { value: 0 }, uShut: { value: 1 }, uFace: { value: new V3(0, 0, 1) } }, mats = [loose({ map: ft, rough: .96, side: T.FrontSide, alb: `${BEND.blank} ${WORN} ${BEND.alb}`, decl: BEND.decl, uniforms: bend, /* 折口转过去的那一线：法线已经背着眼睛，别当成迎光的亮边 */ frag: `${CALM} ${BEND.frag}` }), loose({ color: '#f3efe4', rough: .96, side: T.BackSide, alb: WORN, frag: CALM })], A = new T.Mesh(geo.f, mats[0]), B = new T.Mesh(geo.b, mats[1]); [A, B].forEach((m) => { m.frustumCulled = false; body.add(m); });
   const s1 = soft(W * 1.07, H * 1.12), s2 = soft(W * 1.5, H * 1.6); root.add(body, s1, s2);
   /* 那一行铅笔字：只记在这台机器上 */ const [bx, by, bw, bh] = [LINE[0] - 6, LINE[2] - 88, LINE[1] - LINE[0] + 12, 128].map((v) => Math.round(v * S)), read = () => { try { return localStorage.getItem(`${KEY}:${piece.id}`) ?? ''; } catch { /* 存不下也能写，只是下次没有 */ return ''; } }; /* 底子留一份在画布上，不读回来：读回来要等显卡把整张画完 */ const blank = canvas(bw, bh), bare = () => { blank.getContext('2d')!.drawImage(fc, bx, by, bw, bh, 0, 0, bw, bh); }; bare(); let words = read();

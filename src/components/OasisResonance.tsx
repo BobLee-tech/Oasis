@@ -606,7 +606,7 @@ export const OasisResonance: React.FC<{ isOwner?: boolean }> = ({ isOwner = fals
                   {/* 正在共鸣：歌名 → 艺术家 → 内页条 */}
                   <div className="w-full shrink-0 flex flex-col items-center text-center px-2">
                     <div className="w-full"><TrackCaption track={currentTrack} isPlaying={isPlaying} onOpenNotes={toggleNotes} /></div>
-                    <div className="w-full max-w-[340px] mt-1"><LinerSlip track={currentTrack} onOpen={toggleNotes} compact /></div>
+                    <div className="w-full max-w-[340px] mt-1 [@media(max-height:600px)]:hidden" /* 矮屏让给唱片，点歌名照样翻开内页 */><LinerSlip track={currentTrack} onOpen={toggleNotes} compact /></div>
                   </div>
                   </div>
 

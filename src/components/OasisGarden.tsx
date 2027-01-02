@@ -154,7 +154,7 @@ return (
         initial={{ opacity: 0 }} animate={{ opacity: 0.6 }}
         exit={{ opacity: 0, transition: { duration: 0.3 } }}
         transition={{ duration: 1.5, delay: 2.5 }}
-        className="absolute bottom-12 text-sm text-slate-400 font-mono tracking-widest"
+        className="absolute bottom-12 text-sm max-md:text-xs max-md:tracking-normal whitespace-nowrap text-slate-400 font-mono tracking-widest"
       >
         [ Click anywhere to step into the oasis ]
       </motion.div>

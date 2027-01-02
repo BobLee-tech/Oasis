@@ -46,7 +46,7 @@ export const OasisWindow = ({ onGo, onFail, onWrite, away, issue }: OasisWindowP
   // 一打开就是窗边：等待画面已经亮着，不再淡入；从别处走回来才浮起来
   const [cold] = useState(() => !seated && document.getElementById('wait')?.dataset.on !== undefined);
   const ready = useCallback(() => { seated = true; wait()?.done(); }, []);
-  useEffect(() => { if (!seated) wait()?.show(); return () => wait()?.hide(); }, []);
+  useEffect(() => { (window as unknown as { oasisHold?: () => void }).oasisHold?.(); /* 手机的保险，见 index.html */ if (!seated) wait()?.show(); return () => wait()?.hide(); }, []);
   const toggle = useCallback(() => setOpen((v) => !v), []);
 
   // 门开着时，Esc 只关门，不传给场景

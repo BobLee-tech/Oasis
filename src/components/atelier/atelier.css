@@ -116,6 +116,7 @@
 .atl .tiqian b { position: relative; font-family: var(--f-hand); font-weight: 400; font-size: 28px; letter-spacing: .3em; line-height: 1; }
 .atl .tiqian span { position: relative; font-size: 11px; letter-spacing: .5em; color: var(--ink-3); }
 .atl .masthead .s { font-size: var(--fs-s); letter-spacing: .3em; color: var(--ink-3); padding-left: .3em; }
+@media (max-width: 380px) { .atl .masthead .s { letter-spacing: .16em; padding-left: 5em; } }
 
 /* 目录：序号、书名、引线、印、年月 */
 .atl .annals { max-width: 640px; margin: 0 auto 96px; }

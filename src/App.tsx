@@ -13,8 +13,8 @@ import { openWithMusic } from './lib/opening';
 import { termTint } from './lib/solarTerms';
 import { NIGHT_REMINDERS, MIKU_WHISPERS } from './data/quotes';
 
-// 🚃 首页是窗边；画不了 3D 的浏览器用原来的入口页
-const hasWebGL2 = (() => { try { return !!document.createElement('canvas').getContext('webgl2'); } catch { return false; } })();
+// 🚃 首页是窗边；画不了 3D 的浏览器、上回被系统关掉的手机（index.html 里的保险）用原来的入口页
+const hasWebGL2 = !(window as unknown as { oasisLight?: boolean }).oasisLight && (() => { try { return !!document.createElement('canvas').getContext('webgl2'); } catch { return false; } })();
 
 const WHISPERS = [...NIGHT_REMINDERS, ...MIKU_WHISPERS];
 import { useCoarsePointer } from './hooks/useCoarsePointer';
@@ -161,12 +161,12 @@ const Clock = () => {
   return <>{time.toLocaleTimeString('en-US', { hour12: false, hour: '2-digit', minute: '2-digit' })} · OASIS</>;
 };
 
-const OasisHUD = ({ showClock, onClockTap }: { showClock: boolean; onClockTap?: () => void }) => (
+const OasisHUD = ({ showClock, tucked, onClockTap }: { showClock: boolean; tucked?: boolean; onClockTap?: () => void }) => (
   <div className="pointer-events-none absolute inset-5 md:inset-8 z-40 flex flex-col justify-between mix-blend-difference text-slate-400">
     <div className="flex justify-between items-start">
       <span className="font-mono text-xs leading-none opacity-30 max-md:invisible">+</span>
       {/* 手机上时钟和左上那排按钮同一行，不落到页头的字上 */}
-      <div className="flex flex-col items-end gap-3 max-md:pt-3">
+      <div className={`flex flex-col items-end gap-3 max-md:pt-3 transition-opacity duration-300 ${tucked ? 'max-md:opacity-0 max-md:invisible' : ''}`}>
         <span className="font-mono text-xs leading-none opacity-30 max-md:hidden">+</span>
         <AnimatePresence>
           {showClock && (
@@ -293,6 +293,19 @@ function App() {
   
   // 🌗 日夜：默认 AUTO 跟随时间流转，也可手动锁定
   const { mode: themeMode, isDark: isDarkMode, cycleMode } = useAutoTheme();
+
+  // 📱 窄屏：往下读时把顶上那排按钮和时钟收起来，不压在字上；回到顶上再出来
+  const [tuckedIn, setTuckedIn] = useState<AppView | null>(null);
+  const tucked = tuckedIn === appView;
+  useEffect(() => {
+    const f = (e: Event) => {
+      const t = e.target instanceof Element ? e.target : document.scrollingElement;
+      if (!t || t.clientHeight < window.innerHeight * 0.5) return; // 横着滑的筛选栏、小面板不算
+      setTuckedIn(t.scrollTop > 48 ? appView : null);
+    };
+    document.addEventListener('scroll', f, { capture: true, passive: true });
+    return () => document.removeEventListener('scroll', f, { capture: true });
+  }, [appView]);
 
   // 🫧 涟漪转场：记录每次切换的落点（被点击的 Dock 图标中心），并用自增 key 触发一道扩散水波。
   const prefersReducedMotion = useReducedMotion();
@@ -484,15 +497,16 @@ function App() {
       />
       {!atWindow && <NoiseOverlay />}
       <ClickRipples />
-      {appView !== 'yuantu' && !atWindow && <OasisHUD showClock={terminalStatus === 'granted' && bgPhase === 'zen'} onClockTap={handleClockTap} />}
+      {appView !== 'yuantu' && !atWindow && <OasisHUD showClock={terminalStatus === 'granted' && bgPhase === 'zen'} tucked={tucked} onClockTap={handleClockTap} />}
 
       <AnimatePresence>
         {terminalStatus === 'granted' && bgPhase === 'zen' && appView !== 'welcome' && (
           <motion.div 
             data-oasis-avoid
             initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 1 }}
-            className="absolute top-5 left-5 md:top-8 md:left-8 z-[100] flex flex-wrap items-center gap-2 md:gap-3 max-w-[calc(100vw-7rem)]"
+            className="absolute top-5 left-5 md:top-8 md:left-8 z-[100] max-w-[calc(100vw-7rem)]"
           >
+            <div className={`flex flex-wrap items-center gap-2 md:gap-3 transition-opacity duration-300 ${tucked ? 'max-md:opacity-0 max-md:invisible' : ''}`}>
             <button
               onClick={openPalette}
               className="flex items-center justify-center gap-1.5 font-mono text-[9px] tracking-[0.2em] uppercase w-9 h-9 md:w-auto md:px-3 rounded-full border transition-all duration-700 outline-none backdrop-blur-md bg-white/40 dark:bg-white/5 border-slate-300/40 dark:border-white/10 text-slate-500 dark:text-slate-300 hover:text-[#39C5BB] dark:hover:text-[#39C5BB] hover:border-[#39C5BB]/50 shadow-sm"
@@ -527,6 +541,7 @@ function App() {
                 </button>
               </>
             )}
+            </div>
           </motion.div>
         )}
       </AnimatePresence>

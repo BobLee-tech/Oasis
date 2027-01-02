@@ -351,11 +351,16 @@ export const createLetterScene = (o: LetterSceneOptions): LetterScene => {
         it.row = row; it.stepW = step / s; it.stackZ = i * STACK_DZ;
       });
     } else {
-      const cols = V.phone ? 2 : Math.min(n, 4), rows = Math.ceil(n / cols);
+      let cols = V.phone ? 2 : Math.min(n, 4);
+      if (V.phone) {   // 两列、三列哪样信封大就用哪样
+        const big = (c: number) => { const k = Math.ceil(n / c); return Math.min((((V.w - 32 - 16 * (c - 1)) / c) * H) / W, (V.h - 104 - headBottom - 48 - 18 * (k - 1)) / (k + ((k - 1) * FH) / H)); };
+        if (n > 2 && big(3) > big(2)) cols = 3;
+      }
+      const rows = Math.ceil(n / cols);
       let gx: number, gy: number, top: number;
       if (V.phone) {   // 两列；行距给开着的封舌（约 0.36 个信封高）留地方，第一行让开页头
-        gx = 22; const ws0 = (V.w - 32 - gx) / 2;
-        top = headBottom + 64;
+        gx = cols > 2 ? 16 : 22; const ws0 = (V.w - 32 - gx * (cols - 1)) / cols;
+        top = headBottom + 48;
         hs = Math.min((ws0 * H) / W, (V.h - 104 - top - 18 * (rows - 1)) / (rows + ((rows - 1) * FH) / H));
         gy = (hs * FH) / H + 18;
       } else {

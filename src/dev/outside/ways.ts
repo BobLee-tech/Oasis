@@ -10,6 +10,7 @@ import { seated, strips } from '../swift/load';
 import { glow, paint, warm } from './fire';
 import { look, paintOver, ready, type LookName } from './looks';
 import { has, kindOf, prepare, terra } from './terra';
+import { POCKET } from '../swift/pocket';
 
 export const KIT = /* glsl */ `
 uniform int uWay; uniform float uPk, uKind; uniform sampler2D uP0, uL0, uP1, uL1, uP2, uL2, uE0, uYa, uYaL, uSheet; uniform vec4 uSky, uTone; uniform sampler2D uTer, uMir, uHill; // uSky：积云、卷云、鱼鳞云、层云各几成；uTone：这一程的色调与浓淡
@@ -142,7 +143,7 @@ export const DIR = '/docs/outside/v7/';
 const none = new T.DataTexture(new Uint8Array(4), 1, 1); none.needsUpdate = true;
 const had = new Map<string, { p: Promise<void>; t: T.Texture | null }>();
 /** 先在后台解好码再交给显卡，换场时不卡 */
-export const load = (name: string, straight = false): Promise<void> => { let h = had.get(name); if (!h) { const o: { p: Promise<void>; t: T.Texture | null } = { t: null, p: Promise.resolve() }; o.p = (async () => { try { const b = await createImageBitmap(await (await fetch(`${NEW.test(name) ? '/docs/outside/v8/' : DIR}${name}.webp`)).blob(), { imageOrientation: 'flipY', premultiplyAlpha: straight ? 'none' : 'premultiply', colorSpaceConversion: 'none' }), x: T.Texture = own ? await strips(own.r, b) : new T.Texture(b); x.flipY = false; x.wrapS = name === 'whale' ? T.ClampToEdgeWrapping : T.RepeatWrapping; if (name === 'sheet' || name.startsWith('canopy')) x.wrapT = T.RepeatWrapping; x.anisotropy = 4; x.generateMipmaps = true; x.minFilter = T.LinearMipmapLinearFilter; x.needsUpdate = true; await (x as { fill?: () => Promise<void> }).fill?.(); o.t = x; } catch { /* 没下来就空着 */ } })(); h = o; had.set(name, o); } return h.p; };
+export const load = (name: string, straight = false): Promise<void> => { let h = had.get(name); if (!h) { const o: { p: Promise<void>; t: T.Texture | null } = { t: null, p: Promise.resolve() }; o.p = (async () => { try { const b = await createImageBitmap(await (await fetch(`${POCKET ? '/docs/outside/pocket/' : NEW.test(name) ? '/docs/outside/v8/' : DIR}${name}.webp`)).blob(), { imageOrientation: 'flipY', premultiplyAlpha: straight ? 'none' : 'premultiply', colorSpaceConversion: 'none' }), x: T.Texture = own ? await strips(own.r, b) : new T.Texture(b); x.flipY = false; x.wrapS = name === 'whale' ? T.ClampToEdgeWrapping : T.RepeatWrapping; if (name === 'sheet' || name.startsWith('canopy')) x.wrapT = T.RepeatWrapping; x.anisotropy = 4; x.generateMipmaps = true; x.minFilter = T.LinearMipmapLinearFilter; x.needsUpdate = true; await (x as { fill?: () => Promise<void> }).fill?.(); o.t = x; } catch { /* 没下来就空着 */ } })(); h = o; had.set(name, o); } return h.p; };
 export const got = (name: string) => had.get(name)?.t ?? none;
 const slot = (): { value: T.Texture } => ({ value: none });
 const slots: Record<Slot, { value: T.Texture }> = { uP0: slot(), uL0: slot(), uP1: slot(), uL1: slot(), uP2: slot(), uL2: slot(), uP3: slot(), uL3: slot(), uE0: slot() };

@@ -26,7 +26,7 @@ export default () => {
     transformIndexHtml: { order: 'post', handler(html, { bundle }) {
       const put = (at, list) => { if (!html.includes(at)) this.error('index.html 里找不到 ' + at); html = html.replace(at, () => list.map((x) => JSON.stringify(x)).join(', ')); };
       put('/*oasis-first*/', bundle ? first(bundle, this) : []);
-      put('/*oasis-cargo*/', windowAssets(root).files.filter((f) => f.endsWith('.glb')).map((f) => '/' + f));
+      put('/*oasis-cargo*/', windowAssets(root).files.filter((f) => f.endsWith('.glb') && !f.includes('/pocket/')).map((f) => '/' + f));
       return html;
     } },
     writeBundle() { for (const f of windowAssets(root).files) { const to = resolve(outDir, f); mkdirSync(dirname(to), { recursive: true }); cpSync(resolve(root, f), to); } },

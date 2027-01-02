@@ -1,6 +1,7 @@
 // 书的封皮：一整张布面从封底绕过书脊到封面，合着、掀开、摊平都是这一张在动。
 import * as T from 'three';
 import { loose } from './cabin';
+import { lean } from '../swift/pocket';
 
 /** 纸板厚、合着时书页的厚、封皮比书页多出来的边 */
 export const BOARD = .003, BLOCK = .0225, OVER = .0048;
@@ -19,7 +20,7 @@ const draw = (W: number, H: number) => {
   for (let i = 0; i < 7; i += 1) { const y = hz + 22 + i * i * 3.0 + i * 13, l = ww * (.17 + .028 * i) * (i % 2 ? .72 : 1), o = cx + ww * .10 + (i % 2 ? -1 : 1) * ww * .035; f.lineWidth = 2.6; f.beginPath(); for (let k = 0; k <= 24; k += 1) f.lineTo(o - l + l * 2 * k / 24, y + Math.sin(k * .8 + i * 2) * 2.4); f.stroke(); } f.restore();
   f.textAlign = 'center'; f.font = '58px "EB Garamond", serif'; (f as unknown as { letterSpacing: string }).letterSpacing = '9px'; f.fillText('Oasis', cx + 4, h * .795);
   const sx = (W + SPINE / 2) * px; f.save(); f.translate(sx, h * .5); f.rotate(Math.PI / 2); f.textBaseline = 'middle'; f.font = '46px "EB Garamond", serif'; f.fillText('Oasis', 0, 2); f.restore(); for (const y of [.09, .105, .895, .91]) f.fillRect(W * px + 26, h * y, SPINE * px - 52, 3);
-  return [a, b].map((c, i) => { const t = new T.CanvasTexture(c); t.colorSpace = i ? T.NoColorSpace : T.SRGBColorSpace; t.anisotropy = 16; return t; });
+  return [a, b].map((c, i) => { const t = new T.CanvasTexture(lean(c)); t.colorSpace = i ? T.NoColorSpace : T.SRGBColorSpace; t.anisotropy = 16; return t; });
 };
 
 export const jacket = (BW: number, BH: number, TOP: number) => {

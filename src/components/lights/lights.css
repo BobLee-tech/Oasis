@@ -80,6 +80,9 @@
 .oasis-lights .lt-reader.shown .lt-side:not(:disabled) { opacity: 1; pointer-events: auto; }
 .oasis-lights .lt-side:hover { color: var(--ink); }
 
+/* 手指点的地方往外放一圈 */
+@media (pointer: coarse) { .oasis-lights :is(.lt-go, .lt-ghost) { position: relative; } .oasis-lights :is(.lt-go, .lt-ghost)::after { content: ""; position: absolute; inset: -12px -8px; } }
+
 /* 建不起 WebGL：退回 DOM 信封 */
 .oasis-lights .lt-nogl { position: absolute; inset: 0; display: grid; place-items: center; padding: 220px var(--gut) 140px; overflow-y: auto; }
 .oasis-lights .lt-nogl ul { display: flex; gap: 36px; flex-wrap: wrap; justify-content: center; list-style: none; padding: 0; margin: 0; }
@@ -90,11 +93,11 @@
 .oasis-lights .lt-nogl p a { all: unset; cursor: pointer; color: var(--ink-2); border-bottom: 1px solid var(--rule); }
 
 @media (max-width: 700px) {
-  .oasis-lights .lt-head { top: 76px; }
+  .oasis-lights .lt-head { top: 76px; right: var(--gut); }
   .oasis-lights .lt-head h1 { font-size: 38px; margin: 12px 0 8px; }
   .oasis-lights .lt-head p { font-size: 13.5px; }
   .oasis-lights .lt-head p small { display: none; }
-  .oasis-lights .lt-side { writing-mode: horizontal-tb; padding: 8px 4px; font-size: 13px; letter-spacing: .2em; }
+  .oasis-lights .lt-side { writing-mode: horizontal-tb; padding: 16px 10px; font-size: 13px; letter-spacing: .2em; }
   .oasis-lights .lt-prev::before { content: "← "; }
   .oasis-lights .lt-next::after { content: " →"; }
 }

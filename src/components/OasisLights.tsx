@@ -79,7 +79,7 @@ export const OasisLights = ({ isDark }: OasisLightsProps) => {
   }, [isDark]);
 
   const nf = FRIENDS.length;
-  const lede = `凡${CN[nf] ?? nf}封，虚一席以待。信封移近会自己拆开，点一下抽出来读。`;
+  const lede = `凡${CN[nf] ?? nf}封，虚一席以待。${coarse ? '轻点一封，抽出来读。' : '信封移近会自己拆开，点一下抽出来读。'}`;
   const cur = reading >= 0 ? letters[reading] : null;
   const vacant = cur?.kind === 'vacant';
 

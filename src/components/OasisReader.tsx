@@ -635,7 +635,7 @@ export const ReaderExit: React.FC<{ onClose: () => void }> = ({ onClose }) => {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-            className="absolute top-full mt-2 left-0 lg:left-auto lg:right-0 whitespace-nowrap px-2.5 py-1 rounded-lg pointer-events-none font-mono text-[9px] tracking-[0.18em] uppercase text-slate-500 dark:text-slate-400 bg-white/75 dark:bg-[#0E1424]/85 backdrop-blur-md border border-white/60 dark:border-white/10"
+            className="[@media(pointer:coarse)]:hidden absolute top-full mt-2 left-0 lg:left-auto lg:right-0 whitespace-nowrap px-2.5 py-1 rounded-lg pointer-events-none font-mono text-[9px] tracking-[0.18em] uppercase text-slate-500 dark:text-slate-400 bg-white/75 dark:bg-[#0E1424]/85 backdrop-blur-md border border-white/60 dark:border-white/10"
           >
             Esc 也可退出
           </motion.span>
